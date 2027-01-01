@@ -8,7 +8,7 @@ XTMail is made for marketing and sales staff, for example at hotels, who answer 
 
 Developed by **XTrovert Dev**.
 
-**[Download the XTMail 0.1.0 installer for Windows](release/XTMail_0.1.0_x64-setup.exe)** (7.4 MB), then follow [Getting started](#getting-started).
+**[Download the XTMail 0.1.0 installer for Windows](https://github.com/AdnanApriliyansyahh/XTMail/releases/download/v0.1.0/XTMail_0.1.0_x64-setup.exe)** (7.4 MB), then follow [Getting started](#getting-started).
 
 [![Support me on Saweria](https://img.shields.io/badge/Support_me_on_Saweria-faae2b?style=for-the-badge)](https://saweria.co/XTrovert)
 
