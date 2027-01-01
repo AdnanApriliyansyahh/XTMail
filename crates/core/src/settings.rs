@@ -4,7 +4,7 @@
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Result};
+use crate::{Error, Language, Result, accounts, lang, t};
 
 /// Pilihan waktu untuk mengurungkan kirim, dalam detik (TL-6).
 pub const UNDO_CHOICES: [u8; 4] = [5, 10, 20, 30];
@@ -28,6 +28,8 @@ pub struct Settings {
     pub undo_seconds: u8,
     /// Menutup jendela hanya menyembunyikannya ke system tray.
     pub tray: bool,
+    /// `None` sampai database pertama kali dibuka, lihat `settle_language`.
+    pub language: Option<Language>,
 }
 
 impl Default for Settings {
@@ -38,6 +40,7 @@ impl Default for Settings {
             notify_content: true,
             undo_seconds: 10,
             tray: true,
+            language: None,
         }
     }
 }
@@ -68,9 +71,31 @@ pub(crate) fn get(conn: &Connection) -> Result<Settings> {
 
 pub(crate) fn set(conn: &Connection, settings: &Settings) -> Result<()> {
     if !UNDO_CHOICES.contains(&settings.undo_seconds) {
-        return Err(Error::invalid("Waktu urungkan kirim tidak sah."));
+        return Err(Error::invalid(t!("Waktu urungkan kirim tidak sah.")));
     }
-    write(conn, KEY, &serde_json::to_string(settings).expect("pengaturan selalu bisa ditulis"))
+    write(conn, KEY, &serde_json::to_string(settings).expect("pengaturan selalu bisa ditulis"))?;
+    if let Some(language) = settings.language {
+        lang::set(language);
+    }
+    Ok(())
+}
+
+/// Menetapkan bahasa saat database dibuka. Data baru mengikuti `windows`, bahasa Windows. Data
+/// dari versi sebelum ada pilihan bahasa tetap berbahasa Indonesia.
+pub(crate) fn settle_language(conn: &Connection, windows: Language) -> Result<Language> {
+    let mut settings = get(conn)?;
+    let language = match settings.language {
+        Some(language) => language,
+        None => {
+            let fresh = read(conn, KEY)?.is_none() && accounts::list(conn)?.is_empty();
+            let language = if fresh { windows } else { Language::Indonesian };
+            settings.language = Some(language);
+            set(conn, &settings)?;
+            language
+        }
+    };
+    lang::set(language);
+    Ok(language)
 }
 
 /// `true` hanya pada panggilan pertama untuk nama ini, untuk petunjuk yang cukup sekali.

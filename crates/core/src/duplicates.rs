@@ -9,6 +9,7 @@ use crate::{
     Error, Result,
     contacts::{self, Contact, ContactQuery, Status},
     store::now,
+    t,
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -87,7 +88,7 @@ pub(crate) fn merge(conn: &Connection, main: i64, others: &[i64]) -> Result<()> 
         .into_iter()
         .collect();
     if others.is_empty() {
-        return Err(Error::invalid("Pilih minimal dua kontak untuk digabungkan."));
+        return Err(Error::invalid(t!("Pilih minimal dua kontak untuk digabungkan.")));
     }
     let tx = conn.unchecked_transaction()?;
     let mut kept = contacts::get(&tx, main)?;
@@ -110,9 +111,9 @@ pub(crate) fn merge(conn: &Connection, main: i64, others: &[i64]) -> Result<()> 
         if !notes.contains(&other.notes) {
             notes.push(other.notes.clone());
         }
-        notes.push(format!("Alamat lain: {}", other.email));
+        notes.push(t!("Alamat lain: {email}", email = other.email));
         if words(&other.phone) != words(&kept.phone) && !other.phone.trim().is_empty() {
-            notes.push(format!("Telepon lain: {}", other.phone));
+            notes.push(t!("Telepon lain: {phone}", phone = other.phone));
         }
         kept.last_contacted = kept.last_contacted.max(other.last_contacted);
         // Orangnya sama, jadi permintaan berhentinya berlaku juga untuk alamat utama.

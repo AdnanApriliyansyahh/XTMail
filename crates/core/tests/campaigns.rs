@@ -9,6 +9,7 @@ use mail_core::{
 use serde_json::json;
 
 const SALES: &str = "sales@hotel.id";
+const BUDI: &str = "budi@contoh.id";
 const EVENT: &str = "event@hotel.id";
 
 fn add_contact(app: &App, name: &str, email: &str) -> i64 {
@@ -735,4 +736,32 @@ async fn a_block_design_is_stored_rendered_and_kept_in_templates() {
     let raw = sent_to(&server)[0].1.replace("=\r\n", "").replace("=3D", "=");
     assert!(raw.contains("Halo Budi") && raw.contains(&format!("cid:{}", image.cid)), "{raw}");
     assert!(raw.contains("text/plain") && raw.contains("image/png"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn campaign_drafts_do_not_hold_an_account() {
+    let server = MailServer::start();
+    let app = App::start();
+    app.mail.start().unwrap();
+    let sales = app.add(server.account(SALES, "modern")).await;
+    let budi = app.add(server.account(BUDI, "modern")).await;
+    ready(&app).await;
+    add_contact(&app, "", "a@tamu.id");
+    let (id, follow_up) = prepare_follow_up(&app, sales);
+    let contents = "SELECT count(*) FROM outbox WHERE kind = 'campaign'";
+    let before = app.count(contents);
+
+    // Draf beserta follow-up dan isinya berpindah ke akun yang tersisa.
+    app.mail.delete_account(sales).unwrap();
+    for campaign in [id, follow_up] {
+        let c = app.mail.campaign(campaign).unwrap();
+        assert_eq!((c.account_id, c.sender.as_str()), (Some(budi), BUDI));
+        assert_eq!(app.mail.draft(c.content_id.unwrap()).unwrap().account_id, budi);
+    }
+    assert_eq!(app.count(contents), before);
+
+    // Akun terakhir: drafnya ikut terhapus, tanpa sisa.
+    app.mail.delete_account(budi).unwrap();
+    assert!(app.mail.campaigns().unwrap().is_empty());
+    assert_eq!(app.count("SELECT count(*) FROM campaigns") + app.count(contents), 0);
 }

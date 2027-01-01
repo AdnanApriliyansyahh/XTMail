@@ -9,7 +9,7 @@ use crate::{
     Error, Result, imap,
     net::{NetErrorKind, NetResult, Security, Server},
     oauth::Kind,
-    smtp,
+    smtp, t,
 };
 
 /// Banyaknya warna penanda di `ui/style.css`.
@@ -116,15 +116,17 @@ pub fn suggest(email: &str) -> Option<Suggestion> {
         make(
             "imap.mail.yahoo.com",
             server("smtp.mail.yahoo.com", 465, Security::Tls),
-            Some(
-                "Yahoo memerlukan sandi aplikasi, bukan kata sandi biasa. Buat di Keamanan Akun Yahoo.",
-            ),
+            Some(t!(
+                "Yahoo memerlukan sandi aplikasi, bukan kata sandi biasa. Buat di Keamanan Akun Yahoo."
+            )),
         )
     } else if is(&["gmail.com", "googlemail.com"]) {
         make(
             "imap.gmail.com",
             server("smtp.gmail.com", 465, Security::Tls),
-            Some("Gmail memerlukan sandi aplikasi, bukan kata sandi biasa. Buat di Akun Google."),
+            Some(t!(
+                "Gmail memerlukan sandi aplikasi, bukan kata sandi biasa. Buat di Akun Google."
+            )),
         )
     } else if is(&["outlook.com", "hotmail.com", "live.com", "msn.com"])
         || domain.starts_with("outlook.")
@@ -133,7 +135,7 @@ pub fn suggest(email: &str) -> Option<Suggestion> {
         make(
             "outlook.office365.com",
             server("smtp.office365.com", 587, Security::StartTls),
-            Some("Outlook tidak lagi menerima kata sandi. Tambahkan lewat pilihan Outlook."),
+            Some(t!("Outlook tidak lagi menerima kata sandi. Tambahkan lewat pilihan Outlook.")),
         )
     } else {
         let mail = format!("mail.{domain}");
@@ -159,7 +161,9 @@ impl AccountInput {
             *field = field.trim().to_owned();
         }
         self.signature = self.signature.trim().to_owned();
-        self.email.parse::<Address>().map_err(|_| Error::invalid("Alamat email tidak valid."))?;
+        self.email
+            .parse::<Address>()
+            .map_err(|_| Error::invalid(t!("Alamat email tidak valid.")))?;
         if self.name.is_empty() {
             self.name.clone_from(&self.email);
         }
@@ -168,10 +172,10 @@ impl AccountInput {
         }
         for (label, server) in [("IMAP", &self.imap), ("SMTP", &self.smtp)] {
             if server.host.is_empty() || server.host.contains(char::is_whitespace) {
-                return Err(Error::invalid(format!("Nama server {label} tidak valid.")));
+                return Err(Error::invalid(t!("Nama server {label} tidak valid.", label)));
             }
             if server.port == 0 {
-                return Err(Error::invalid(format!("Port {label} tidak valid.")));
+                return Err(Error::invalid(t!("Port {label} tidak valid.", label)));
             }
         }
         if self.password.as_deref() == Some("") {
@@ -183,7 +187,7 @@ impl AccountInput {
     fn login(&self, saved: Option<Zeroizing<String>>) -> Result<Login> {
         let password = match &self.password {
             Some(password) => Zeroizing::new(password.clone()),
-            None => saved.ok_or_else(|| Error::invalid("Kata sandi belum diisi."))?,
+            None => saved.ok_or_else(|| Error::invalid(t!("Kata sandi belum diisi.")))?,
         };
         Ok(Login {
             username: self.username.clone(),
@@ -207,15 +211,15 @@ pub(crate) fn prepare(conn: &Connection, id: Option<i64>, input: AccountInput) -
         .query_row("SELECT id FROM accounts WHERE email = ?1", [&input.email], |r| r.get(0))
         .optional()?;
     if used.is_some() && used != id {
-        return Err(Error::invalid("Akun dengan alamat email ini sudah ada."));
+        return Err(Error::invalid(t!("Akun dengan alamat email ini sudah ada.")));
     }
     let saved = match id {
         Some(id) => match self::login(conn, id)?.0.secret {
             Secret::Password(password) => Some(password).filter(|p| !p.is_empty()),
             Secret::Token(_) => {
-                return Err(Error::invalid(
-                    "Akun ini login lewat browser, bukan dengan kata sandi.",
-                ));
+                return Err(Error::invalid(t!(
+                    "Akun ini login lewat browser, bukan dengan kata sandi."
+                )));
             }
         },
         None => None,
@@ -242,7 +246,7 @@ pub(crate) async fn test(login: &Login) -> ConnectionReport {
 
 fn check(result: NetResult<()>) -> Check {
     match result {
-        Ok(()) => Check { ok: true, kind: None, message: "Berhasil login.".into() },
+        Ok(()) => Check { ok: true, kind: None, message: t!("Berhasil login.").into() },
         Err(e) => Check { ok: false, kind: Some(e.kind), message: e.to_string() },
     }
 }

@@ -437,7 +437,7 @@ async fn html_mail_carries_text_images_and_files() {
     let check = app.mail.check_draft(draft.id).unwrap();
     assert!(check.remote && check.removed == ["script"]);
     let page = app.mail.draft_preview(draft.id, false).unwrap();
-    assert!(page.html.contains(&format!("http://mailview.localhost/draft-image/{}", used.id)));
+    assert!(page.html.contains(&format!("{}/draft-image/{}", mail_core::html::ORIGIN, used.id)));
     assert!(!page.html.contains("jahat") && !page.csp.contains("https:"));
 
     // Tertutup paksa: kode yang ditulis pengguna tetap utuh, tidak ditulis ulang.
@@ -467,7 +467,8 @@ async fn html_mail_carries_text_images_and_files() {
     let id = until("salinan", || app.ids("f.role = 'sent'").first().copied()).await;
     let shown = app.mail.document(id).unwrap().html;
     assert!(
-        shown.contains("<b>tamu</b>") && shown.contains("mailview.localhost/image/"),
+        shown.contains("<b>tamu</b>")
+            && shown.contains(&format!("{}/image/", mail_core::html::ORIGIN)),
         "{shown}"
     );
     assert_eq!(app.mail.message(id).unwrap().attachments.len(), 1);

@@ -4,6 +4,9 @@ mod commands;
 mod desktop;
 mod mailview;
 mod providers;
+#[cfg_attr(windows, path = "system_windows.rs")]
+#[cfg_attr(not(windows), path = "system_linux.rs")]
+mod system;
 
 use std::{
     path::PathBuf,
@@ -14,18 +17,22 @@ use std::{
     time::Instant,
 };
 
-use mail_core::{Database, Event, Mail, backup, key::WindowsKeyStore};
+use mail_core::{Database, Event, Mail, backup, html::ORIGIN, key::SystemKeyStore, lang, t};
 use tauri::{
-    AppHandle, Emitter, Manager, WebviewWindowBuilder, WindowEvent, http::HeaderValue,
+    AppHandle, Emitter, Manager, Url, WebviewWindowBuilder, WindowEvent, http::HeaderValue,
     webview::NewWindowResponse,
 };
 
 /// Kertas editor butuh style di dalam HTML, karena dari situlah format email berasal.
 /// Izin itu hanya untuk dokumen ini. Script tetap dilarang, juga oleh `sandbox` iframe-nya.
-const EDITOR_CSP: &str = "default-src 'none'; style-src 'self' 'unsafe-inline'; \
-    img-src http://mailview.localhost; base-uri 'none'; form-action 'none'";
+fn editor_csp() -> HeaderValue {
+    HeaderValue::from_str(&format!(
+        "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src {ORIGIN}; \
+         base-uri 'none'; form-action 'none'"
+    ))
+    .expect("CSP selalu valid")
+}
 
-#[derive(Default)]
 pub struct AppState {
     mail: Mutex<Option<Mail>>,
     /// Terkunci dengan PIN. Selama itu tidak ada data yang diberikan ke tampilan.
@@ -33,10 +40,27 @@ pub struct AppState {
     /// Bertambah tiap kali PIN diterima. Lihat `desktop::watch_idle`.
     unlocks: AtomicU32,
     closing: Mutex<Option<Instant>>,
+    /// Kapan aplikasi ini terakhir disentuh. Lihat `desktop::watch_idle`.
+    touched: Mutex<Instant>,
     /// Lokasi yang dipilih lewat dialog. Tampilan tidak pernah mengirim lokasi file.
     backup_folder: Mutex<Option<PathBuf>>,
     backup_file: Mutex<Option<PathBuf>>,
     backup: Mutex<Option<backup::Opened>>,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self {
+            mail: Mutex::default(),
+            locked: AtomicBool::default(),
+            unlocks: AtomicU32::default(),
+            closing: Mutex::default(),
+            touched: Mutex::new(Instant::now()),
+            backup_folder: Mutex::default(),
+            backup_file: Mutex::default(),
+            backup: Mutex::default(),
+        }
+    }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -55,12 +79,12 @@ impl AppState {
     }
 
     fn check_unlocked(&self) -> Result<(), String> {
-        if self.locked() { Err("Aplikasi terkunci. Masukkan PIN.".into()) } else { Ok(()) }
+        if self.locked() { Err(t!("Aplikasi terkunci. Masukkan PIN.").into()) } else { Ok(()) }
     }
 
     /// Untuk hal yang tetap berjalan saat terkunci, misalnya notifikasi dan menutup jendela.
     fn behind_lock(&self) -> Result<Mail, String> {
-        lock(&self.mail).clone().ok_or_else(|| "Database belum terbuka.".into())
+        lock(&self.mail).clone().ok_or_else(|| t!("Database belum terbuka.").into())
     }
 
     /// Membuka database dan memulai sinkronisasi. Aman dipanggil lagi untuk mencoba ulang.
@@ -71,7 +95,7 @@ impl AppState {
         }
         let path = database_path(app)?;
         // Folder data dan nama kunci sama-sama mengikuti identifier aplikasi.
-        let db = WindowsKeyStore::new(&app.config().identifier)
+        let db = SystemKeyStore::new(&app.config().identifier)
             .and_then(|keys| {
                 backup::finish(&path)?;
                 Database::open_or_create(&path, &keys)
@@ -95,6 +119,7 @@ impl AppState {
                 }
             };
         });
+        mail.settle_language(lang::current()).map_err(|e| e.to_string())?;
         if let Ok(settings) = mail.settings() {
             desktop::apply_theme(app, settings.theme);
         }
@@ -108,7 +133,7 @@ impl AppState {
     fn restore(&self, app: &AppHandle, opened: &backup::Opened) -> Result<(), String> {
         self.check_unlocked()?;
         let path = database_path(app)?;
-        let result = WindowsKeyStore::new(&app.config().identifier).and_then(|keys| {
+        let result = SystemKeyStore::new(&app.config().identifier).and_then(|keys| {
             backup::restore(opened, &path, &keys, || {
                 let mut slot = lock(&self.mail);
                 if let Some(mail) = slot.take() {
@@ -127,21 +152,28 @@ fn database_path(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_local_data_dir()
-        .map_err(|e| format!("Folder data aplikasi tidak ditemukan: {e}"))?;
+        .map_err(|e| t!("Folder data aplikasi tidak ditemukan: {e}", e))?;
     Ok(dir.join("mail.db"))
+}
+
+/// Halaman aplikasi tidak pernah berpindah ke alamat lain. Di Linux, iframe isi email dan
+/// editor ikut ditanyakan di sini, dan alamatnya memakai skema sendiri.
+fn stays_inside(url: &Url) -> bool {
+    if cfg!(windows) {
+        return url.host_str() == Some("tauri.localhost");
+    }
+    matches!(url.scheme(), "tauri" | "mailview") && url.host_str() == Some("localhost")
+        || url.scheme() == "about"
 }
 
 fn create_window(app: &AppHandle, visible: bool) -> tauri::Result<()> {
     let handle = app.clone();
     WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
         .visible(visible)
-        // Halaman aplikasi tidak pernah berpindah ke alamat lain.
-        .on_navigation(|url| url.host_str() == Some("tauri.localhost"))
+        .on_navigation(stays_inside)
         .on_web_resource_request(|request, response| {
             if request.uri().path() == "/editor.html" {
-                response
-                    .headers_mut()
-                    .insert("Content-Security-Policy", HeaderValue::from_static(EDITOR_CSP));
+                response.headers_mut().insert("Content-Security-Policy", editor_csp());
             }
         })
         // Link di email tidak dibuka di sini. Tampilan menunjukkan alamat lengkapnya dulu.
@@ -267,6 +299,7 @@ fn main() {
             commands::lock_state,
             commands::lock_app,
             commands::unlock,
+            commands::touched,
             commands::set_pin,
             commands::set_pin_minutes,
             commands::remove_pin,

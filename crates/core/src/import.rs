@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     Error, Result,
     contacts::{self, Contact, ContactInput, Status},
+    t,
 };
 
 const MAX_FILE: u64 = 50 * 1024 * 1024;
@@ -115,7 +116,8 @@ fn read_csv(bytes: &[u8]) -> Result<Vec<(usize, Vec<String>)>> {
         .records()
         .take(MAX_ROWS + 2)
         .map(|record| {
-            let record = record.map_err(|_| Error::invalid("File CSV ini tidak bisa dibaca."))?;
+            let record =
+                record.map_err(|_| Error::invalid(t!("File CSV ini tidak bisa dibaca.")))?;
             let line = record.position().map_or(0, |p| p.line() as usize);
             // Tanda petik di depan ditambahkan saat ekspor, lihat `safe_cell`.
             let cell = |c: &str| c.strip_prefix('\'').unwrap_or(c).trim().to_owned();
@@ -125,8 +127,9 @@ fn read_csv(bytes: &[u8]) -> Result<Vec<(usize, Vec<String>)>> {
 }
 
 fn read_excel(path: &Path) -> Result<Vec<(usize, Vec<String>)>> {
-    let bad =
-        |_| Error::invalid("File Excel ini tidak bisa dibaca. Mungkin rusak atau berkata sandi.");
+    let bad = |_| {
+        Error::invalid(t!("File Excel ini tidak bisa dibaca. Mungkin rusak atau berkata sandi."))
+    };
     let mut book = calamine::open_workbook_auto(path).map_err(bad)?;
     for name in book.sheet_names() {
         let range = book.worksheet_range(&name).map_err(bad)?;
@@ -148,17 +151,17 @@ fn read_excel(path: &Path) -> Result<Vec<(usize, Vec<String>)>> {
 pub(crate) fn read(path: &Path) -> Result<Sheet> {
     let size = fs::metadata(path)?.len();
     if size > MAX_FILE {
-        return Err(Error::invalid("File terlalu besar. Batasnya 50 MB."));
+        return Err(Error::invalid(t!("File terlalu besar. Batasnya 50 MB.")));
     }
     let extension = path.extension().map(|e| e.to_string_lossy().to_lowercase());
     let mut rows = match extension.as_deref() {
         Some("xlsx" | "xls" | "xlsm" | "ods") => read_excel(path)?,
         Some("csv" | "txt") => read_csv(&fs::read(path)?)?,
-        _ => return Err(Error::invalid("Pakai file .xlsx atau .csv.")),
+        _ => return Err(Error::invalid(t!("Pakai file .xlsx atau .csv."))),
     };
     rows.retain(|(_, cells)| cells.iter().any(|c| !c.is_empty()));
     if rows.is_empty() {
-        return Err(Error::invalid("File ini kosong."));
+        return Err(Error::invalid(t!("File ini kosong.")));
     }
     let width = rows.iter().map(|(_, c)| c.len()).max().unwrap_or_default();
     // Baris pertama yang sudah berisi alamat berarti file ini tanpa judul kolom.
@@ -167,11 +170,11 @@ pub(crate) fn read(path: &Path) -> Result<Sheet> {
     headers.resize(width, String::new());
     for (i, header) in headers.iter_mut().enumerate() {
         if header.is_empty() {
-            *header = format!("Kolom {}", i + 1);
+            *header = t!("Kolom {number}", number = i + 1);
         }
     }
     if rows.len() > MAX_ROWS {
-        return Err(Error::invalid("Terlalu banyak baris. Batasnya 200.000 baris per file."));
+        return Err(Error::invalid(t!("Terlalu banyak baris. Batasnya 200.000 baris per file.")));
     }
     for (_, cells) in &mut rows {
         cells.resize(width, String::new());
@@ -232,7 +235,7 @@ impl Sheet {
     fn parse(&self, options: &ImportOptions) -> Result<(Vec<ContactInput>, Vec<Rejected>)> {
         let column = |field| options.columns.iter().position(|c| *c == Some(field));
         let email = column(Field::Email)
-            .ok_or_else(|| Error::invalid("Pilih kolom yang berisi alamat email."))?;
+            .ok_or_else(|| Error::invalid(t!("Pilih kolom yang berisi alamat email.")))?;
         let mut seen: HashMap<String, usize> = HashMap::new();
         let (mut good, mut rejected) = (Vec::new(), Vec::new());
         for (row, cells) in &self.rows {
@@ -249,7 +252,7 @@ impl Sheet {
                 }
             };
             if let Some(first) = seen.get(&address) {
-                reject(format!("Sama dengan baris {first} di file ini."));
+                reject(t!("Sama dengan baris {first} di file ini.", first));
                 continue;
             }
             seen.insert(address.clone(), *row);
@@ -392,7 +395,7 @@ pub(crate) fn write(path: &Path, headers: &[&str], rows: &[Vec<Cell>]) -> Result
         let mut out = "\u{feff}".as_bytes().to_vec();
         {
             let mut writer = csv::WriterBuilder::new().delimiter(b';').from_writer(&mut out);
-            let failed = |_| Error::invalid("File CSV tidak bisa ditulis.");
+            let failed = |_| Error::invalid(t!("File CSV tidak bisa ditulis."));
             writer.write_record(headers).map_err(failed)?;
             for row in rows {
                 writer.write_record(row.iter().map(|c| safe_cell(&c.text()))).map_err(failed)?;
@@ -403,7 +406,7 @@ pub(crate) fn write(path: &Path, headers: &[&str], rows: &[Vec<Cell>]) -> Result
         return Ok(());
     }
     let failed =
-        |_| Error::invalid("File Excel tidak bisa ditulis. Tutup dulu jika sedang dibuka.");
+        |_| Error::invalid(t!("File Excel tidak bisa ditulis. Tutup dulu jika sedang dibuka."));
     let mut book = rust_xlsxwriter::Workbook::new();
     let bold = rust_xlsxwriter::Format::new().set_bold();
     let sheet = book.add_worksheet();
@@ -452,16 +455,16 @@ pub(crate) fn date(at: Option<i64>) -> String {
 /// Judul kolomnya dikenali lagi oleh `guess`, jadi hasil ekspor bisa diimpor kembali.
 pub(crate) fn export(path: &Path, contacts: &[Contact]) -> Result<()> {
     let headers = [
-        "Nama",
+        t!("Nama"),
         "Email",
-        "Perusahaan",
-        "Jabatan",
-        "Telepon",
+        t!("Perusahaan"),
+        t!("Jabatan"),
+        t!("Telepon"),
         "Tag",
         "Status",
-        "Catatan",
-        "Asal izin",
-        "Terakhir dihubungi",
+        t!("Catatan"),
+        t!("Asal izin"),
+        t!("Terakhir dihubungi"),
     ];
     let rows: Vec<Vec<Cell>> = contacts
         .iter()

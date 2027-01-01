@@ -2,11 +2,11 @@
 // tulis dan kampanye.
 import { createBlocks, newDesign } from "./blocks.js";
 import { createEditor } from "./editor.js";
-import { attempt, button, confirm, dialog, h, invoke } from "./dom.js";
+import { attempt, button, confirm, dialog, h, invoke, MAILVIEW } from "./dom.js";
+import { LOCALE, tr } from "./i18n.js";
 
-const MAILVIEW = "http://mailview.localhost";
-const BLOCKS = ["blocks", "Blok seret-dan-lepas"];
-const FORMATS = [["rich", "Berformat"], ["code", "Kode HTML"], ["text", "Teks biasa"]];
+const BLOCKS = ["blocks", tr("Blok seret-dan-lepas")];
+const FORMATS = [["rich", tr("Berformat")], ["code", tr("Kode HTML")], ["text", tr("Teks biasa")]];
 
 /**
  * `images` adalah gambar sisipan draf `id`. `changed` dipanggil pada setiap ketikan dan
@@ -37,7 +37,7 @@ export function createBody({ id, images, changed, preview, withBlocks = false })
     }
     if (kind === "blocks") return createBlocks({ content, images, changed, addImages: pickImages });
     const code = kind === "code";
-    const box = h("textarea", { "aria-label": code ? "Kode HTML" : "Isi email", oninput: changed, class: code ? "mono" : null, spellcheck: code ? "false" : null, placeholder: code ? "Tulis atau tempel kode HTML di sini" : null });
+    const box = h("textarea", { "aria-label": code ? tr("Kode HTML") : tr("Isi email"), oninput: changed, class: code ? "mono" : null, spellcheck: code ? "false" : null, placeholder: code ? tr("Tulis atau tempel kode HTML di sini") : null });
     box.value = content;
     return {
       element: box, ready: Promise.resolve(), read: () => box.value,
@@ -80,12 +80,12 @@ export function createBody({ id, images, changed, preview, withBlocks = false })
     const content = body.read();
     const converted = await attempt(() => convert(content, from, to));
     let question = null;
-    if (from === "blocks") question = "Susunan blok hilang dan tidak bisa dikembalikan. Isinya tetap ada dalam format baru.";
-    else if (to === "blocks" && content.trim()) question = "Isi sekarang dipindahkan sebagai teks biasa ke satu blok. Gambar, warna, dan format lain hilang.";
-    else if (to === "text" && /<(?!\/?(br|div|p)\b)|style=/i.test(content)) question = "Tulisan tebal, warna, link, gambar, dan format lain akan hilang.";
-    if (to === "rich" && from === "code" && (converted?.removed.length || /<style/i.test(content))) question = "Blok <style> dan bagian yang tidak didukung editor akan dibuang, jadi tampilan templat bisa berubah. Pakai Pratinjau jika hanya ingin melihat hasilnya.";
+    if (from === "blocks") question = tr("Susunan blok hilang dan tidak bisa dikembalikan. Isinya tetap ada dalam format baru.");
+    else if (to === "blocks" && content.trim()) question = tr("Isi sekarang dipindahkan sebagai teks biasa ke satu blok. Gambar, warna, dan format lain hilang.");
+    else if (to === "text" && /<(?!\/?(br|div|p)\b)|style=/i.test(content)) question = tr("Tulisan tebal, warna, link, gambar, dan format lain akan hilang.");
+    if (to === "rich" && from === "code" && (converted?.removed.length || /<style/i.test(content))) question = tr("Blok <style> dan bagian yang tidak didukung editor akan dibuang, jadi tampilan templat bisa berubah. Pakai Pratinjau jika hanya ingin melihat hasilnya.");
     const same = () => !closed && body === before;
-    const ok = converted && same() && (!question || await confirm("Ganti format?", question, "Ganti format", { danger: true }));
+    const ok = converted && same() && (!question || await confirm(tr("Ganti format?"), question, tr("Ganti format"), { danger: true }));
     if (!ok || !same()) { select.value = format; return; }
     await load(to, converted.content);
     if (closed) return;
@@ -99,9 +99,9 @@ export function createBody({ id, images, changed, preview, withBlocks = false })
   }
 
   const holder = h("div", { class: "holder" });
-  const select = h("select", { "aria-label": "Format isi email", title: "Format isi email", onchange: switchFormat }, (withBlocks ? [BLOCKS, ...FORMATS] : FORMATS).map(([value, text]) => h("option", { value }, text)));
-  const imageButton = button("Sisipkan gambar", insertImageCode);
-  const previewButton = button("Pratinjau", preview.run);
+  const select = h("select", { "aria-label": tr("Format isi email"), title: tr("Format isi email"), onchange: switchFormat }, (withBlocks ? [BLOCKS, ...FORMATS] : FORMATS).map(([value, text]) => h("option", { value }, text)));
+  const imageButton = button(tr("Sisipkan gambar"), insertImageCode);
+  const previewButton = button(tr("Pratinjau"), preview.run);
   return {
     holder, select, imageButton, previewButton, load,
     get ready() { return body !== null; },
@@ -125,22 +125,22 @@ export function createBody({ id, images, changed, preview, withBlocks = false })
   };
 }
 
-const list = new Intl.ListFormat("id-ID");
+const list = new Intl.ListFormat(LOCALE);
 /** `draft` adalah draf yang diperiksa, `path` alamat pratinjaunya, `intro` keterangan di atasnya. */
 export async function showPreview(draft, path, intro = null) {
   const check = await attempt(() => invoke("check_draft", { id: draft }));
   if (!check) return;
   const [kind, id] = path;
-  await dialog("Pratinjau", (close) => {
-    const frame = h("iframe", { sandbox: "allow-popups", title: "Pratinjau email", src: `${MAILVIEW}/${kind}/${id}` });
-    const images = h("div", { class: "banner" }, h("p", {}, "Gambar dari internet belum ditampilkan di pratinjau ini."),
-      button("Tampilkan gambar", () => { frame.src = `${MAILVIEW}/${kind}-remote/${id}`; images.remove(); }));
+  await dialog(tr("Pratinjau"), (close) => {
+    const frame = h("iframe", { sandbox: "allow-popups", title: tr("Pratinjau email"), src: `${MAILVIEW}/${kind}/${id}` });
+    const images = h("div", { class: "banner" }, h("p", {}, tr("Gambar dari internet belum ditampilkan di pratinjau ini.")),
+      button(tr("Tampilkan gambar"), () => { frame.src = `${MAILVIEW}/${kind}-remote/${id}`; images.remove(); }));
     return [
       intro,
-      check.removed.length > 0 && h("p", { class: "warning" }, `Tidak ikut dikirim karena tidak didukung aplikasi email: ${list.format(check.removed)}.`),
+      check.removed.length > 0 && h("p", { class: "warning" }, tr`Tidak ikut dikirim karena tidak didukung aplikasi email: ${list.format(check.removed)}.`),
       check.remote && images,
       frame,
-      h("div", { class: "actions" }, button("Tutup", () => close(), { class: "primary", autofocus: true })),
+      h("div", { class: "actions" }, button(tr("Tutup"), () => close(), { class: "primary", autofocus: true })),
     ].filter(Boolean);
   }, { class: "wide preview" });
 }

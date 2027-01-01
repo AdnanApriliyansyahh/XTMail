@@ -1,4 +1,5 @@
-//! Hal-hal khusus Windows di luar jendela: notifikasi, ikon tray, dan mulai otomatis.
+//! Hal-hal di luar jendela: notifikasi, ikon tray, kunci otomatis, dan mulai otomatis. Yang
+//! berbeda di tiap sistem ada di `system_windows.rs` dan `system_linux.rs`.
 
 use std::{
     sync::atomic::Ordering,
@@ -8,21 +9,21 @@ use std::{
 use mail_core::{
     Arrival,
     settings::{Settings, Theme},
+    t,
 };
 use tauri::{
     AppHandle, Emitter, Manager,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
-use tauri_winrt_notification::{Sound, Toast};
-use windows_registry::{CURRENT_USER, Type};
 
-use crate::{AppState, lock};
+use crate::{AppState, lock, system};
 
 /// Argumen untuk mulai tanpa membuka jendela, dipakai saat komputer dinyalakan.
 pub const HIDDEN: &str = "--tray";
+const TRAY: &str = "main";
 
-fn name(app: &AppHandle) -> String {
+pub fn name(app: &AppHandle) -> String {
     app.package_info().name.clone()
 }
 
@@ -46,13 +47,16 @@ pub fn apply_theme(app: &AppHandle, theme: Theme) {
     }
 }
 
-/// Menyembunyikan jendela ke tray. `false` jika pengguna memilih menutup aplikasi.
+/// Menyembunyikan jendela ke tray, atau mengecilkannya jika tray tidak ada. `false` jika pengguna memilih menutup aplikasi.
 pub fn hide(app: &AppHandle) -> bool {
     let Ok(mail) = app.state::<AppState>().behind_lock() else { return false };
     if !mail.settings().is_ok_and(|s| s.tray) {
         return false;
     }
     let Some(window) = app.get_webview_window("main") else { return false };
+    if !system::has_tray() {
+        return window.minimize().is_ok();
+    }
     if window.hide().is_err() {
         return false;
     }
@@ -60,9 +64,9 @@ pub fn hide(app: &AppHandle) -> bool {
     if mail.first_time("tray").unwrap_or(false) {
         let _ = toast(
             app,
-            "Aplikasi tetap berjalan",
-            "Email tetap diterima dan dikirim. Buka lagi lewat ikon di dekat jam.",
-            "Ini bisa diubah di Pengaturan.",
+            t!("Aplikasi tetap berjalan"),
+            t!("Email tetap diterima dan dikirim. Buka lagi lewat ikon di dekat jam."),
+            t!("Ini bisa diubah di Pengaturan."),
             None,
         );
     }
@@ -81,18 +85,29 @@ pub fn request_quit(app: &AppHandle) {
     }
 }
 
-pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
+fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id, text| MenuItem::with_id(app, id, text, true, None::<&str>);
-    let menu = Menu::with_items(
+    Menu::with_items(
         app,
         &[
-            &item("open", "Buka")?,
-            &item("compose", "Tulis email")?,
+            &item("open", t!("Buka"))?,
+            &item("compose", t!("Tulis email"))?,
             &PredefinedMenuItem::separator(app)?,
-            &item("quit", "Keluar")?,
+            &item("quit", t!("Keluar"))?,
         ],
-    )?;
-    let mut tray = TrayIconBuilder::new()
+    )
+}
+
+/// Menu tray dibuat sebelum database terbuka, jadi bahasanya disusulkan.
+pub fn name_tray(app: &AppHandle) {
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY), tray_menu(app)) {
+        let _ = tray.set_menu(Some(menu));
+    }
+}
+
+pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
+    let menu = tray_menu(app)?;
+    let mut tray = TrayIconBuilder::with_id(TRAY)
         .tooltip(name(app))
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -121,7 +136,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Notifikasi Windows. Jika diklik, jendela dibuka, beserta email `message` jika ada.
+/// Notifikasi sistem. Jika diklik, jendela dibuka, beserta email `message` jika ada.
 pub fn toast(
     app: &AppHandle,
     title: &str,
@@ -129,44 +144,20 @@ pub fn toast(
     line2: &str,
     message: Option<i64>,
 ) -> Result<(), String> {
-    // Windows mengenali aplikasi dari pintasan di menu Start yang dibuat installer. Saat
-    // pengembangan pintasan itu tidak ada, jadi notifikasi dipinjamkan ke PowerShell.
-    let id = match cfg!(debug_assertions) {
-        true => Toast::POWERSHELL_APP_ID,
-        false => &app.config().identifier,
-    };
     let handle = app.clone();
-    Toast::new(id)
-        .title(title)
-        .text1(line1)
-        .text2(line2)
-        .sound(Some(Sound::Mail))
-        .on_activated(move |_| {
-            show(&handle);
-            if message.is_some() {
-                let _ = handle.emit("open", message);
-            }
-            Ok(())
-        })
-        .show()
-        .map_err(|_| "Windows tidak bisa menampilkan notifikasi.".into())
+    system::notify(app, title, line1, line2, move || {
+        show(&handle);
+        if message.is_some() {
+            let _ = handle.emit("open", message);
+        }
+    })
+    .map_err(|_| t!("Notifikasi tidak bisa ditampilkan.").into())
 }
 
-/// Lama keyboard dan mouse tidak disentuh, di seluruh Windows.
-fn idle() -> Duration {
-    use windows_sys::Win32::{
-        System::SystemInformation::GetTickCount,
-        UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO},
-    };
-    let mut last = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
-    // Aman: `last` hidup selama panggilan dan ukurannya sudah diisi seperti yang diminta Windows.
-    let millis = unsafe {
-        match GetLastInputInfo(&mut last) {
-            0 => 0,
-            _ => GetTickCount().wrapping_sub(last.dwTime),
-        }
-    };
-    Duration::from_millis(millis.into())
+/// Lama komputer ditinggal. Jika sistem tidak memberitahukannya, dihitung sejak aplikasi ini
+/// terakhir disentuh.
+fn idle(state: &AppState) -> Duration {
+    system::idle().unwrap_or_else(|| lock(&state.touched).elapsed())
 }
 
 /// Mengunci sendiri setelah komputer ditinggal. Tampilan diberi waktu sebentar untuk
@@ -176,7 +167,7 @@ pub fn watch_idle(app: AppHandle) {
         let mut before = SystemTime::now();
         loop {
             std::thread::sleep(Duration::from_secs(5));
-            // Sentuhan yang membangunkan laptop menghapus hitungan Windows, jadi lamanya
+            // Sentuhan yang membangunkan laptop menghapus hitungan sistem, jadi lamanya
             // tertidur dilihat dari jam.
             let asleep = before.elapsed().unwrap_or_default();
             before = SystemTime::now();
@@ -190,7 +181,7 @@ pub fn watch_idle(app: AppHandle) {
                 continue;
             };
             let limit = Duration::from_secs(u64::from(pin.minutes) * 60);
-            if !pin.enabled || limit.is_zero() || idle().max(asleep) < limit {
+            if !pin.enabled || limit.is_zero() || idle(&state).max(asleep) < limit {
                 continue;
             }
             let unlocks = state.unlocks.load(Ordering::SeqCst);
@@ -213,7 +204,7 @@ fn notify_settings(app: &AppHandle) -> Option<Settings> {
     Some(settings)
 }
 
-/// Isi email tidak pernah dicatat, hanya diteruskan ke Windows jika pengguna mengizinkan.
+/// Isi email tidak pernah dicatat, hanya diteruskan ke sistem jika pengguna mengizinkan.
 pub fn announce(app: &AppHandle, arrived: &[Arrival]) {
     let (Some(settings), Some(first)) = (notify_settings(app), arrived.first()) else { return };
     if !settings.notify {
@@ -222,11 +213,11 @@ pub fn announce(app: &AppHandle, arrived: &[Arrival]) {
     let account = &first.account;
     let _ = match arrived {
         [one] if settings.notify_content => {
-            let subject = if one.subject.is_empty() { "(tanpa subjek)" } else { &one.subject };
-            let from = if one.from.is_empty() { "(tanpa pengirim)" } else { &one.from };
+            let subject = if one.subject.is_empty() { t!("(tanpa subjek)") } else { &one.subject };
+            let from = if one.from.is_empty() { t!("(tanpa pengirim)") } else { &one.from };
             toast(app, from, subject, account, Some(one.id))
         }
-        [one] => toast(app, "Email baru", account, "", Some(one.id)),
+        [one] => toast(app, t!("Email baru"), account, "", Some(one.id)),
         many => {
             let mut names: Vec<&str> = Vec::new();
             for a in many.iter().filter(|a| settings.notify_content && !a.from.is_empty()) {
@@ -234,9 +225,9 @@ pub fn announce(app: &AppHandle, arrived: &[Arrival]) {
                     names.push(&a.from);
                 }
             }
-            let more = if names.len() > 3 { ", dan lainnya" } else { "" };
+            let more = if names.len() > 3 { t!(", dan lainnya") } else { "" };
             let names = names.iter().take(3).copied().collect::<Vec<_>>().join(", ") + more;
-            toast(app, &format!("{} email baru", many.len()), account, &names, None)
+            toast(app, &t!("{count} email baru", count = many.len()), account, &names, None)
         }
     };
 }
@@ -249,47 +240,22 @@ pub fn remind(app: &AppHandle, due: &[Arrival]) {
     }
     let _ = match due {
         [one] if settings.notify_content => {
-            let title = format!("Belum dibalas: {}", one.from);
+            let title = t!("Belum dibalas: {from}", from = one.from);
             toast(app, &title, &one.subject, &one.account, Some(one.id))
         }
-        [one] => toast(app, "Email Anda belum dibalas", &one.account, "", Some(one.id)),
+        [one] => toast(app, t!("Email Anda belum dibalas"), &one.account, "", Some(one.id)),
         many => {
-            let title = format!("{} email belum dibalas", many.len());
-            toast(app, &title, "Buka Belum dibalas untuk melihatnya.", "", Some(first.id))
+            let title = t!("{count} email belum dibalas", count = many.len());
+            toast(app, &title, t!("Buka Belum dibalas untuk melihatnya."), "", Some(first.id))
         }
     };
 }
-
-const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-/// Tempat Windows mencatat program yang dimatikan pengguna lewat Task Manager.
-const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 
 pub fn autostart(app: &AppHandle) -> bool {
-    let name = name(app);
-    let listed = CURRENT_USER.open(RUN).is_ok_and(|key| key.get_string(&name).is_ok());
-    // Byte pertama ganjil berarti dimatikan.
-    let disabled = CURRENT_USER
-        .open(APPROVED)
-        .and_then(|key| key.get_value(&name))
-        .is_ok_and(|value| value.ty() == Type::Bytes && value.first().is_some_and(|b| b % 2 == 1));
-    listed && !disabled
+    system::autostart(app)
 }
 
-/// Nama nilainya sama dengan nama produk, karena uninstaller menghapusnya dengan nama itu.
 pub fn set_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
-    let name = name(app);
-    let write = || -> std::result::Result<(), Box<dyn std::error::Error>> {
-        let run = CURRENT_USER.create(RUN)?;
-        if let Ok(key) = CURRENT_USER.options().read().write().open(APPROVED) {
-            let _ = key.remove_value(&name);
-        }
-        if enabled {
-            let exe = std::env::current_exe()?;
-            run.set_string(&name, format!("\"{}\" {HIDDEN}", exe.display()))?;
-        } else if run.get_string(&name).is_ok() {
-            run.remove_value(&name)?;
-        }
-        Ok(())
-    };
-    write().map_err(|_| "Pengaturan mulai otomatis tidak bisa disimpan di Windows.".into())
+    system::set_autostart(app, enabled)
+        .map_err(|_| t!("Pengaturan mulai otomatis tidak bisa disimpan.").into())
 }

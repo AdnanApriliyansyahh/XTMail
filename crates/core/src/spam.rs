@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use crate::html;
+use crate::{html, t};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -138,22 +138,22 @@ fn judge_subject(subject: &str) -> Vec<(u32, String)> {
     let letters = text.chars().filter(|c| c.is_alphabetic()).count();
     let capitals = text.chars().filter(|c| c.is_uppercase()).count();
     if letters >= 8 && capitals * 10 > letters * 6 {
-        out.push((3, "Subjek hampir semuanya huruf besar.".into()));
+        out.push((3, t!("Subjek hampir semuanya huruf besar.").into()));
     }
     if text.matches(['!', '?']).count() > 1 {
-        out.push((1, "Subjek memakai lebih dari satu tanda seru atau tanda tanya.".into()));
+        out.push((1, t!("Subjek memakai lebih dari satu tanda seru atau tanda tanya.").into()));
     }
     let start = text.trim_start().to_lowercase();
     if ["re:", "fwd:", "fw:", "bls:"].iter().any(|p| start.starts_with(p)) {
-        out.push((3, "Subjek dibuat seperti balasan, padahal ini email pertama.".into()));
+        out.push((3, t!("Subjek dibuat seperti balasan, padahal ini email pertama.").into()));
     }
     if text.trim().chars().count() > 70 {
-        out.push((1, "Subjek lebih dari 70 huruf, jadi terpotong di ponsel.".into()));
+        out.push((1, t!("Subjek lebih dari 70 huruf, jadi terpotong di ponsel.").into()));
     }
     let words = found_words(&text);
     if !words.is_empty() {
         let points = words.len().min(3) as u32;
-        out.push((points, format!("Kata yang sering ada di spam: {}.", words.join(", "))));
+        out.push((points, t!("Kata yang sering ada di spam: {words}.", words = words.join(", "))));
     }
     out
 }
@@ -164,40 +164,43 @@ fn judge_body(source: &str, body: &str) -> Vec<(u32, String)> {
     let images = clean.matches("<img ").count();
     let length = body.chars().filter(|c| !c.is_whitespace()).count();
     if images > 0 && length < 100 {
-        out.push((3, "Isinya hampir hanya gambar. Tambahkan teks yang menjelaskan.".into()));
+        out.push((3, t!("Isinya hampir hanya gambar. Tambahkan teks yang menjelaskan.").into()));
     }
     let words = found_words(body);
     if words.len() >= 3 {
         let points = if words.len() >= 6 { 2 } else { 1 };
         let shown: Vec<_> = words.iter().take(8).copied().collect();
-        out.push((points, format!("Banyak kata khas spam di isi email: {}.", shown.join(", "))));
+        out.push((
+            points,
+            t!("Banyak kata khas spam di isi email: {words}.", words = shown.join(", ")),
+        ));
     }
     if body.contains("!!!") {
-        out.push((1, "Ada tanda seru berturut-turut di isi email.".into()));
+        out.push((1, t!("Ada tanda seru berturut-turut di isi email.").into()));
     }
     let links = links(&clean);
     let hosts: Vec<(String, &(String, String))> =
         links.iter().filter_map(|l| Some((host(&l.0)?, l))).collect();
     let short = |h: &str| SHORTENERS.contains(&h);
     if let Some((host, _)) = hosts.iter().find(|(h, _)| short(h)) {
-        out.push((3, format!("Memakai pemendek link ({host}). Pakai alamat situs aslinya.")));
+        out.push((3, t!("Memakai pemendek link ({host}). Pakai alamat situs aslinya.", host)));
     }
     if let Some((target, written)) = hosts.iter().find_map(|(h, (_, text))| {
         Some((h, written_host(text)?)).filter(|(h, written)| !same_site(h, written))
     }) {
-        out.push((3, format!("Link bertuliskan {written} tetapi membuka {target}.")));
+        out.push((3, t!("Link bertuliskan {written} tetapi membuka {target}.", written, target)));
     }
     if let Some((host, _)) = hosts.iter().find(|(h, _)| h.parse::<std::net::Ipv4Addr>().is_ok()) {
-        out.push((3, format!("Link memakai alamat angka ({host}).")));
+        out.push((3, t!("Link memakai alamat angka ({host}).", host)));
     }
     if links.iter().any(|(url, _)| url.to_lowercase().starts_with("http://")) {
-        out.push((1, "Ada link tanpa https.".into()));
+        out.push((1, t!("Ada link tanpa https.").into()));
     }
     if links.len() > 15 {
-        out.push((1, format!("Ada {} link. Kurangi yang tidak perlu.", links.len())));
+        out.push((1, t!("Ada {count} link. Kurangi yang tidak perlu.", count = links.len())));
     }
     if source.len() > CLIPPED {
-        out.push((1, "Kode HTML-nya lebih dari 100 KB, jadi Gmail akan memotongnya.".into()));
+        out.push((1, t!("Kode HTML-nya lebih dari 100 KB, jadi Gmail akan memotongnya.").into()));
     }
     out
 }
@@ -207,7 +210,7 @@ pub(crate) fn check(subjects: &[&str], source: &str, body: &str) -> Spam {
     let mut found: Vec<(u32, String)> = Vec::new();
     for (i, subject) in subjects.iter().enumerate() {
         for (points, text) in judge_subject(subject) {
-            let text = if i == 0 { text } else { format!("Versi B: {text}") };
+            let text = if i == 0 { text } else { t!("Versi B: {text}", text) };
             found.push((points, text));
         }
     }

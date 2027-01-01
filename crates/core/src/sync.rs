@@ -33,6 +33,7 @@ use crate::{
     parse::{self, Fetched, Layout, part_name},
     service::{Arrival, Event, Inner},
     store::{self, Change, Flag, Flags, Folder, Found, NewMessage, Role},
+    t,
 };
 
 const UTF7: GeneralPurpose =
@@ -444,16 +445,22 @@ impl Conn {
                 uids.chunks(UIDS_PER_COMMAND).map(uid_set).collect()
             }
         };
+        let mut answered = mailbox.exists == 0 || archived;
         for uids in wanted {
             let stream = timed(COMMAND_TIMEOUT, self.session.uid_fetch(uids, "(UID FLAGS)"));
             let mut stream = pin!(stream.await?);
             while let Some(fetch) = next(&mut stream, 2 * COMMAND_TIMEOUT).await? {
+                answered = true;
                 if let Some(uid) = fetch.uid
                     && !fetch.flags().any(|f| f == ImapFlag::Deleted)
                 {
                     server.insert(uid, flags(&fetch));
                 }
             }
+        }
+        // async-imap tidak melaporkan FETCH yang ditolak. Folder itu tidak kosong.
+        if !answered {
+            return Err(NetError::new(NetErrorKind::Rejected, "FETCH").into());
         }
         let missing = store::reconcile(self.inner.db().conn(), id, &server)?;
         self.inner.emit(Event::Mail);
@@ -973,21 +980,21 @@ fn encode_utf7(name: &str) -> String {
 pub(crate) async fn create_folder(inner: Arc<Inner>, account: i64, name: &str) -> Result<i64> {
     let name = crate::parse::clean_line(name);
     if name.is_empty() || name.chars().count() > 60 {
-        return Err(Error::invalid("Nama folder harus 1 sampai 60 huruf."));
+        return Err(Error::invalid(t!("Nama folder harus 1 sampai 60 huruf.")));
     }
     let mut conn = Conn::open(inner.clone(), account).await?;
     let folders = conn.list_folders().await?;
     let separator = conn.delimiter.clone().unwrap_or_default();
     let forbidden = |c: char| "/\\*%\"".contains(c) || separator.contains(c);
     if let Some(bad) = name.chars().find(|c| forbidden(*c)) {
-        return Err(Error::invalid(format!("Nama folder tidak boleh berisi \"{bad}\".")));
+        return Err(Error::invalid(t!("Nama folder tidak boleh berisi \"{bad}\".", bad)));
     }
     let same = |other: &str| other.to_lowercase() == name.to_lowercase();
     if same("inbox") || folders.iter().any(|f| same(&f.name)) {
-        return Err(Error::invalid(format!("Folder \"{name}\" sudah ada di akun ini.")));
+        return Err(Error::invalid(t!("Folder \"{name}\" sudah ada di akun ini.", name)));
     }
     if !conn.create(&encode_utf7(&name)).await? {
-        return Err(Error::invalid("Server email menolak membuat folder ini."));
+        return Err(Error::invalid(t!("Server email menolak membuat folder ini.")));
     }
     conn.find_folders().await?;
     let id = {

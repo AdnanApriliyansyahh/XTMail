@@ -1,8 +1,9 @@
 // Saran alamat di kolom Kepada, Cc, dan Bcc.
 import { avatar, h, invoke } from "./dom.js";
+import { tr } from "./i18n.js";
 import { debounced, pill } from "./parts.js";
 
-const NOTES = { bounced: ["Pernah ditolak", "warn"], unsubscribed: ["Berhenti langganan", "neutral"] };
+const NOTES = { bounced: [tr("Pernah ditolak"), "warn"], unsubscribed: [tr("Berhenti langganan"), "neutral"] };
 let serial = 0;
 
 /** Awal dan akhir alamat yang sedang diketik. Koma di dalam tanda kutip bukan pemisah. */
@@ -26,7 +27,7 @@ const write = ({ name, email }) => {
 /** Membungkus kolom alamat dengan daftar saran. `changed` dipanggil setelah saran dipakai. */
 export function withSuggestions(input, changed) {
   const id = `saran-${(serial += 1)}`;
-  const list = h("ul", { id, class: "suggestions", role: "listbox", "aria-label": "Saran alamat", hidden: true });
+  const list = h("ul", { id, class: "suggestions", role: "listbox", "aria-label": tr("Saran alamat"), hidden: true });
   const status = h("span", { class: "sr", role: "status" });
   let found = [], at = -1, request = 0;
   for (const [name, value] of Object.entries({ role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": id })) input.setAttribute(name, value);
@@ -78,7 +79,7 @@ export function withSuggestions(input, changed) {
     list.replaceChildren(...found.map(row));
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
-    status.textContent = `${found.length} saran. Pilih dengan panah lalu Enter.`;
+    status.textContent = tr`${found.length} saran. Pilih dengan panah lalu Enter.`;
     mark(0);
   };
   const later = debounced(look, 120);

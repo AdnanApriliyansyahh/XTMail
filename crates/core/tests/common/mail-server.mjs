@@ -152,10 +152,19 @@ function startImap(email, kind, port, extra = {}) {
   // Folder yang terlihat tetapi tidak boleh dibuka.
   const select = server.getCommandHandler("SELECT");
   server.setCommandHandler("SELECT", (connection, parsed, data, callback) => {
+    if (server.trouble === "putus") return connection.socket.end();
     if (!parsed.attributes?.[0]?.value?.startsWith("Terlarang")) return select(connection, parsed, data, callback);
     connection.sendStatus(parsed, data, "NO", "Tidak diizinkan", "NOPERM", "SELECT FAILED");
     callback();
   });
+  const fetch = server.getCommandHandler("UID FETCH");
+  server.setCommandHandler("UID FETCH", (connection, parsed, data, callback) => {
+    if (server.trouble !== "tolak") return fetch(connection, parsed, data, callback);
+    connection.sendStatus(parsed, data, "NO", "Coba lagi nanti", "UNAVAILABLE", "UID FETCH FAILED");
+    callback();
+  });
+  // Jawabannya dikirim sepotong-sepotong. Tanpa ini Linux menunda tiap perintah 40 md.
+  server.server.on("connection", (socket) => socket.setNoDelay(true));
   server.registerCapability("AUTH=XOAUTH2", (c) => c.state === "Not Authenticated");
   server.setCommandHandler("AUTHENTICATE XOAUTH2", tokenLogin);
   return new Promise((resolve, reject) => {
@@ -255,6 +264,8 @@ const commands = {
   uidvalidity: ({ email, path = "INBOX" }) => {
     box(email, path).uidvalidity += 1000;
   },
+  // "putus": sambungan ditutup dengan rapi saat folder dibuka. "tolak": FETCH dijawab NO.
+  trouble: ({ email, kind }) => { accounts.get(email).server.trouble = kind; },
   // Memutus semua sambungan dan menolak yang baru, lalu bisa dihidupkan lagi di port yang sama.
   stop: ({ email }) =>
     new Promise((resolve) => {

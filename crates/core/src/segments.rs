@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     Error, Result,
     contacts::{self, Status},
+    t,
 };
 
 /// Kontak `c` dengan larangan kirim `s` cocok dengan segmen `g`.
@@ -70,20 +71,20 @@ pub(crate) fn all(conn: &Connection) -> Result<Vec<Segment>> {
 pub(crate) fn save(conn: &Connection, s: &Segment) -> Result<i64> {
     let name = contacts::clean_tag(&s.name);
     if name.is_empty() {
-        return Err(Error::invalid("Isi nama segmen."));
+        return Err(Error::invalid(t!("Isi nama segmen.")));
     }
     let tag = s.tag.as_deref().map(contacts::clean_tag).filter(|t| !t.is_empty());
     if s.list.is_none() && tag.is_none() && s.status.is_none() && s.contacted.is_none() {
-        return Err(Error::invalid("Pilih minimal satu syarat untuk segmen ini."));
+        return Err(Error::invalid(t!("Pilih minimal satu syarat untuk segmen ini.")));
     }
     if s.contacted.is_some() && !(1..=3650).contains(&s.days) {
-        return Err(Error::invalid("Jumlah hari harus antara 1 dan 3.650."));
+        return Err(Error::invalid(t!("Jumlah hari harus antara 1 dan 3.650.")));
     }
     let other: Option<i64> = conn
         .query_row("SELECT id FROM segments WHERE name = ?1", [&name], |r| r.get(0))
         .optional()?;
     if other.is_some_and(|id| id != s.id) {
-        return Err(Error::invalid(format!("Segmen \"{name}\" sudah ada.")));
+        return Err(Error::invalid(t!("Segmen \"{name}\" sudah ada.", name)));
     }
     let contacted = s.contacted.map(|c| match c {
         Contacted::Within => "within",

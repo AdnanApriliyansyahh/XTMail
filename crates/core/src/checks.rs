@@ -5,6 +5,8 @@ use std::time::Duration;
 use hickory_resolver::Resolver;
 use serde::Serialize;
 
+use crate::t;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
@@ -72,15 +74,21 @@ fn judge_spf(domain: &str, provider: Option<&Provider>, records: &Records) -> (S
     match (spf.as_slice(), provider) {
         ([], _) => (
             State::Warning,
-            format!("{domain} belum punya catatan SPF, jadi email mudah dianggap spam."),
+            t!("{domain} belum punya catatan SPF, jadi email mudah dianggap spam.", domain),
         ),
-        ([one], Some(p)) if !one.contains(p.spf) && !one.contains("redirect=") => {
-            (State::Warning, format!("SPF {domain} tidak menyebut {} (include:{}).", p.name, p.spf))
-        }
-        ([_], _) => (State::Ok, format!("{domain} punya catatan SPF.")),
+        ([one], Some(p)) if !one.contains(p.spf) && !one.contains("redirect=") => (
+            State::Warning,
+            t!(
+                "SPF {domain} tidak menyebut {provider} (include:{spf}).",
+                domain,
+                provider = p.name,
+                spf = p.spf
+            ),
+        ),
+        ([_], _) => (State::Ok, t!("{domain} punya catatan SPF.", domain)),
         _ => (
             State::Warning,
-            format!("{domain} punya lebih dari satu catatan SPF, jadi tidak berlaku."),
+            t!("{domain} punya lebih dari satu catatan SPF, jadi tidak berlaku.", domain),
         ),
     }
 }
@@ -92,32 +100,32 @@ fn judge_dkim(domain: &str, found: &[(String, Records)]) -> (State, String) {
         })
     };
     if let Some((selector, _)) = found.iter().find(|(_, r)| key(r)) {
-        return (State::Ok, format!("Kunci DKIM {domain} ditemukan ({selector})."));
+        return (State::Ok, t!("Kunci DKIM {domain} ditemukan ({selector}).", domain, selector));
     }
     if !found.is_empty() && found.iter().all(|(_, r)| r.is_none()) {
         return unreachable_dns();
     }
     (
         State::Unknown,
-        "Tidak bisa dipastikan, karena nama kuncinya berbeda di tiap penyedia. Periksa di \
-         pengaturan email domain Anda."
-            .to_owned(),
+        t!("Tidak bisa dipastikan, karena nama kuncinya berbeda di tiap penyedia. Periksa di \
+         pengaturan email domain Anda.")
+        .to_owned(),
     )
 }
 
 fn judge_dmarc(domain: &str, records: &Records) -> (State, String) {
     let Some(records) = records else { return unreachable_dns() };
     match records.iter().find(|r| r.to_lowercase().starts_with("v=dmarc1")) {
-        None => (State::Warning, format!("{domain} belum punya kebijakan DMARC.")),
+        None => (State::Warning, t!("{domain} belum punya kebijakan DMARC.", domain)),
         Some(record) => {
             let policy = record.split(';').map(str::trim).find(|p| p.starts_with("p="));
-            (State::Ok, format!("Kebijakan {} ditemukan.", policy.unwrap_or("DMARC")))
+            (State::Ok, t!("Kebijakan {policy} ditemukan.", policy = policy.unwrap_or("DMARC")))
         }
     }
 }
 
 fn unreachable_dns() -> (State, String) {
-    (State::Unknown, "Tidak bisa diperiksa sekarang. Periksa koneksi internet.".to_owned())
+    (State::Unknown, t!("Tidak bisa diperiksa sekarang. Periksa koneksi internet.").to_owned())
 }
 
 /// `hotel.co.id` dan `mail.hotel.co.id` sama-sama mewarisi DMARC dari domain induknya.
@@ -137,7 +145,7 @@ pub(crate) async fn domain(email: &str, smtp_host: &str) -> Vec<DomainCheck> {
     let domain = email.rsplit_once('@').map_or("", |(_, d)| d).to_lowercase();
     let check = |title, (state, text)| DomainCheck { title, state, text };
     if let Some(p) = PROVIDERS.iter().find(|p| p.domains.contains(&domain.as_str())) {
-        let text = format!("Diatur oleh {} untuk {domain}.", p.name);
+        let text = t!("Diatur oleh {provider} untuk {domain}.", domain, provider = p.name);
         return ["SPF", "DKIM", "DMARC"].map(|t| check(t, (State::Ok, text.clone()))).into();
     }
     let provider = provider(smtp_host);

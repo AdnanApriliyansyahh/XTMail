@@ -2,6 +2,7 @@
 import { withSuggestions } from "./addresses.js";
 import { createBody, showPreview } from "./body.js";
 import { $, attempt, button, confirm, h, hideToast, iconButton, invoke, size, toast } from "./dom.js";
+import { tr } from "./i18n.js";
 import { icon } from "./icons.js";
 import { dateTime, option } from "./parts.js";
 import { chooseReply } from "./replies.js";
@@ -9,7 +10,7 @@ import { chooseTime } from "./schedule.js";
 import { accountOf, actions, state } from "./state.js";
 
 const DELAY = 400;
-const REMIND = [[0, "Pengingat: tidak"], [1, "Pengingat: 1 hari"], [3, "Pengingat: 3 hari"], [7, "Pengingat: 7 hari"], [14, "Pengingat: 14 hari"]];
+const REMIND = [[0, tr("Pengingat: tidak")], [1, tr("Pengingat: 1 hari")], [3, tr("Pengingat: 3 hari")], [7, tr("Pengingat: 7 hari")], [14, tr("Pengingat: 14 hari")]];
 let current = null; // { id, fresh, inputs, body, sender, timer, saving, saved }
 
 const read = () => {
@@ -20,7 +21,7 @@ const read = () => {
 function changed() {
   const draft = current;
   draft.fresh = false;
-  draft.status.textContent = "Menyimpan…";
+  draft.status.textContent = tr("Menyimpan…");
   clearTimeout(draft.timer);
   draft.timer = setTimeout(() => flush().catch(() => {}), DELAY);
 }
@@ -38,9 +39,9 @@ export async function flush() {
   try {
     await draft.saving;
     draft.saved = text;
-    draft.status.textContent = "Tersimpan";
+    draft.status.textContent = tr("Tersimpan");
   } catch (error) {
-    draft.status.textContent = "Belum tersimpan";
+    draft.status.textContent = tr("Belum tersimpan");
     draft.error.textContent = String(error);
     throw error;
   }
@@ -62,7 +63,7 @@ export async function closeCompose() {
     if (fresh) await invoke("delete_draft", { id });
     else {
       await flush();
-      toast("Draf tersimpan.");
+      toast(tr("Draf tersimpan."));
     }
   } catch (error) {
     status.textContent = String(error);
@@ -92,7 +93,7 @@ export async function dropUntouched() {
 export async function compose(kind, message = null, prefill = {}) {
   if (kind === "new" && state.accounts.length === 0) return actions.addAccount();
   if (!(await closeCompose())) return;
-  if (kind === "forward" || kind === "edit") toast("Menyiapkan email…", null, 60);
+  if (kind === "forward" || kind === "edit") toast(tr("Menyiapkan email…"), null, 60);
   const draft = await attempt(() => invoke("compose", { kind, message, account: state.account }));
   if (!draft) return;
   hideToast();
@@ -123,7 +124,7 @@ async function show(draft, fresh) {
     changed();
   } }, state.accounts.map((a) => h("option", { value: a.id }, a.name && a.name !== a.email ? `${a.name} <${a.email}>` : a.email)));
   from.value = draft.accountId;
-  const to = address(draft.to, "nama@contoh.com, …");
+  const to = address(draft.to, tr("nama@contoh.com, …"));
   const cc = address(draft.cc, "");
   const bcc = address(draft.bcc, "");
   const subject = input(draft.subject, {});
@@ -138,19 +139,19 @@ async function show(draft, fresh) {
   more.hidden = Boolean(draft.cc && draft.bcc);
   const error = h("p", { class: "bad", role: "alert" });
   const status = h("span", { class: "saved", role: "status" });
-  const files = h("ul", { class: "files", "aria-label": "Lampiran" });
-  const send = button([icon("sent"), "Kirim"], () => submit(), { class: "primary", title: "Kirim (Ctrl+Enter)" });
-  const remind = h("select", { "aria-label": "Pengingat jika belum dibalas", title: "Ingatkan saya jika email ini belum dibalas", onchange: changed }, REMIND.map(([days, text]) => option(days, text)));
+  const files = h("ul", { class: "files", "aria-label": tr("Lampiran") });
+  const send = button([icon("sent"), tr("Kirim")], () => submit(), { class: "primary", title: tr("Kirim (Ctrl+Enter)") });
+  const remind = h("select", { "aria-label": tr("Pengingat jika belum dibalas"), title: tr("Ingatkan saya jika email ini belum dibalas"), onchange: changed }, REMIND.map(([days, text]) => option(days, text)));
   remind.value = draft.remindDays;
 
   current = { id: draft.id, fresh, sender: draft.accountId, inputs: { from, to, cc, bcc, subject, remind }, body, status, error, files, send };
   const opened = current;
   renderFiles(draft.attachments);
   $("compose").replaceChildren(
-    h("header", {}, h("h2", {}, draft.subject || "Email baru"), status, iconButton("close", "Simpan sebagai draf dan tutup (Esc)", closeCompose, { class: "quiet" })),
-    h("div", { class: "addresses" }, line("Dari", from), h("div", { class: "to" }, people("Kepada", to), more), ccLine, bccLine, line("Subjek", subject)),
+    h("header", {}, h("h2", {}, draft.subject || tr("Email baru")), status, iconButton("close", tr("Simpan sebagai draf dan tutup (Esc)"), closeCompose, { class: "quiet" })),
+    h("div", { class: "addresses" }, line(tr("Dari"), from), h("div", { class: "to" }, people(tr("Kepada"), to), more), ccLine, bccLine, line(tr("Subjek"), subject)),
     body.holder, files, error,
-    h("footer", { class: "actions" }, send, iconButton("clock", "Jadwalkan kirim…", schedule), remind, button([icon("clip"), "Lampirkan file"], attach), button([icon("canned"), "Balasan"], insertReply, { title: "Sisipkan balasan siap pakai" }), body.imageButton, body.previewButton, body.select, h("span", { class: "grow" }), iconButton("trash", "Buang draf", discard, { class: "danger-quiet" })));
+    h("footer", { class: "actions" }, send, iconButton("clock", tr("Jadwalkan kirim…"), schedule), remind, button([icon("clip"), tr("Lampirkan file")], attach), button([icon("canned"), tr("Balasan")], insertReply, { title: tr("Sisipkan balasan siap pakai") }), body.imageButton, body.previewButton, body.select, h("span", { class: "grow" }), iconButton("trash", tr("Buang draf"), discard, { class: "danger-quiet" })));
   $("compose").hidden = false;
   await body.load(draft.format, draft.format === "text" ? draft.body : draft.html);
   if (current !== opened) return;
@@ -160,7 +161,7 @@ async function show(draft, fresh) {
 
 function renderFiles(list) {
   current.files.replaceChildren(...list.map((file) => h("li", {}, icon("clip"), h("span", { class: "filename" }, file.filename), h("span", { class: "size" }, size(file.size)),
-    button("Lepas", () => attachments(() => invoke("detach_file", { draft: current.id, file: file.id })), { "aria-label": `Lepas ${file.filename}` }))));
+    button(tr("Lepas"), () => attachments(() => invoke("detach_file", { draft: current.id, file: file.id })), { "aria-label": tr`Lepas ${file.filename}` }))));
 }
 
 async function attachments(task) {
@@ -200,13 +201,13 @@ async function submit(later = null) {
   draft.error.textContent = "";
   draft.send.disabled = true;
   try {
-    if (!draft.inputs.subject.value.trim() && !(await confirm("Kirim tanpa subjek?", "Email ini belum punya subjek.", "Tetap kirim"))) return;
+    if (!draft.inputs.subject.value.trim() && !(await confirm(tr("Kirim tanpa subjek?"), tr("Email ini belum punya subjek."), tr("Tetap kirim")))) return;
     await flush();
     const at = await invoke("send_draft", { id: draft.id, at: later });
     hide();
-    if (later) return toast(`Email dijadwalkan ${dateTime(at)}.`, { label: "Urungkan", run: () => undoSend(draft.id) }, 8);
+    if (later) return toast(tr`Email dijadwalkan ${dateTime(at)}.`, { label: tr("Urungkan"), run: () => undoSend(draft.id) }, 8);
     const seconds = Math.max(1, at - Math.floor(Date.now() / 1000));
-    toast("Email akan dikirim sebentar lagi.", { label: "Urungkan", run: () => undoSend(draft.id) }, seconds);
+    toast(tr("Email akan dikirim sebentar lagi."), { label: tr("Urungkan"), run: () => undoSend(draft.id) }, seconds);
   } catch (error) {
     draft.error.textContent = String(error);
   } finally {
@@ -219,7 +220,7 @@ export const undoSend = (id) => attempt(async () => { await invoke("undo_send", 
 
 async function discard() {
   const { id, fresh } = current;
-  if (!fresh && !(await confirm("Buang draf ini?", "Tulisan dan lampirannya akan dihapus dan tidak bisa dikembalikan.", "Buang draf", { danger: true }))) return;
+  if (!fresh && !(await confirm(tr("Buang draf ini?"), tr("Tulisan dan lampirannya akan dihapus dan tidak bisa dikembalikan."), tr("Buang draf"), { danger: true }))) return;
   clearTimeout(current.timer);
   await current.saving?.catch(() => {});
   if (await attempt(async () => { await invoke("delete_draft", { id }); return true; })) hide();

@@ -375,11 +375,12 @@ pub(crate) fn attachment_name(conn: &Connection, id: i64) -> Result<String> {
         .ok_or(Error::NotFound)
 }
 
-/// File yang bisa menjalankan program di Windows, termasuk dokumen bermakro (IN-8).
+/// File yang bisa menjalankan program di Windows atau Linux, termasuk dokumen bermakro (IN-8).
 pub(crate) fn is_dangerous(filename: &str) -> bool {
     const EXTENSIONS: &[&str] = &[
         "ade",
         "adp",
+        "appimage",
         "appinstaller",
         "application",
         "appref-ms",
@@ -390,6 +391,9 @@ pub(crate) fn is_dangerous(filename: &str) -> bool {
         "cmd",
         "com",
         "cpl",
+        "csh",
+        "deb",
+        "desktop",
         "dll",
         "docm",
         "dotm",
@@ -405,6 +409,7 @@ pub(crate) fn is_dangerous(filename: &str) -> bool {
         "jar",
         "js",
         "jse",
+        "ksh",
         "library-ms",
         "lnk",
         "msc",
@@ -428,11 +433,14 @@ pub(crate) fn is_dangerous(filename: &str) -> bool {
         "pyw",
         "rdp",
         "reg",
+        "rpm",
+        "run",
         "scf",
         "scr",
         "sct",
         "search-ms",
         "settingcontent-ms",
+        "sh",
         "shb",
         "shs",
         "sldm",

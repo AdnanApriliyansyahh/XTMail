@@ -14,6 +14,7 @@ use crate::{
     service::{Event, Inner},
     smtp::{self, SendError},
     store::now,
+    t,
 };
 
 /// Jeda sebelum mencoba lagi setelah penolakan sementara, paling banyak 3 kali (UB-4).
@@ -152,19 +153,24 @@ fn next(conn: &Connection, id: i64) -> Result<Option<Ready>> {
     // Follow-up baru selesai setelah kampanye pertamanya tidak bisa menambah penerima lagi.
     let parent = campaign.parent_id.map(|p| campaigns::get(conn, p)).transpose()?;
     if parent.as_ref().is_some_and(|p| p.status == "paused") {
-        wait(conn, id, now() + PARENT_WAIT, Some("Menunggu. Kampanye pertamanya sedang dijeda."))?;
+        wait(
+            conn,
+            id,
+            now() + PARENT_WAIT,
+            Some(t!("Menunggu. Kampanye pertamanya sedang dijeda.")),
+        )?;
         return Ok(None);
     }
     if t.pending + t.sending == 0 {
         if parent.is_some_and(|p| p.status == "running") {
-            wait(conn, id, now() + PARENT_WAIT, Some("Menunggu kampanye pertamanya selesai."))?;
+            wait(conn, id, now() + PARENT_WAIT, Some(t!("Menunggu kampanye pertamanya selesai.")))?;
         } else {
             complete(conn, id)?;
         }
         return Ok(None);
     }
     let Some(account) = campaign.account_id else {
-        campaigns::pause(conn, id, Some("Akun pengirimnya sudah dihapus."))?;
+        campaigns::pause(conn, id, Some(t!("Akun pengirimnya sudah dihapus.")))?;
         return Ok(None);
     };
     if let Some(reason) = should_stop(conn, &campaign)? {
@@ -172,7 +178,7 @@ fn next(conn: &Connection, id: i64) -> Result<Option<Ready>> {
         return Ok(None);
     }
     if let Some(reason) = campaigns::inbox_not_ready(conn, Some(account))? {
-        wait(conn, id, now() + 15, Some(&format!("Menunggu. {reason}")))?;
+        wait(conn, id, now() + 15, Some(&t!("Menunggu. {reason}", reason)))?;
         return Ok(None);
     }
     let log = campaigns::recent_sends(conn, account)?;
@@ -180,7 +186,7 @@ fn next(conn: &Connection, id: i64) -> Result<Option<Ready>> {
         && until > now()
     {
         // Jeda pendek antar email di hari berikutnya tidak perlu diumumkan.
-        let note = "Batas harian tercapai. Pengiriman lanjut otomatis.";
+        let note = t!("Batas harian tercapai. Pengiriman lanjut otomatis.");
         wait(conn, id, until, (until > now() + 600).then_some(note))?;
         return Ok(None);
     }
@@ -200,8 +206,8 @@ fn next(conn: &Connection, id: i64) -> Result<Option<Ready>> {
         };
         if at > now() {
             let note = match campaign.parent_id {
-                Some(_) => campaigns::FOLLOW_UP_WAITS,
-                None => "Menunggu sebelum mencoba lagi alamat yang ditolak sementara.",
+                Some(_) => campaigns::follow_up_waits(),
+                None => t!("Menunggu sebelum mencoba lagi alamat yang ditolak sementara."),
             };
             wait(conn, id, at, Some(note))?;
             return Ok(None);
@@ -224,11 +230,11 @@ fn next(conn: &Connection, id: i64) -> Result<Option<Ready>> {
             continue;
         }
         let skip = match (contacts::status_of(conn, &email)?, &contact) {
-            (Status::Unsubscribed, _) => "Sudah berhenti langganan.",
-            (Status::Bounced, _) => "Alamat ini sudah bounce.",
-            (_, None) => "Kontaknya sudah dihapus.",
+            (Status::Unsubscribed, _) => t!("Sudah berhenti langganan."),
+            (Status::Bounced, _) => t!("Alamat ini sudah bounce."),
+            (_, None) => t!("Kontaknya sudah dihapus."),
             (_, Some(c)) if !c.email.eq_ignore_ascii_case(&email) => {
-                "Alamat kontak diubah setelah kampanye dibuat."
+                t!("Alamat kontak diubah setelah kampanye dibuat.")
             }
             _ if let FollowUpCheck::Skip(reason) = follow_up => reason,
             (Status::Active, Some(_)) => {
@@ -308,7 +314,7 @@ fn finish(
             campaigns::log_sends(&tx, account, 1)?;
         }
         Err(SendError::Unknown(e)) => {
-            let text = format!("{e} Email mungkin sudah terkirim. Periksa folder Terkirim.");
+            let text = t!("{e} Email mungkin sudah terkirim. Periksa folder Terkirim.", e);
             set("uncertain", Some(&text))?;
             campaigns::log_sends(&tx, account, 1)?;
         }
@@ -317,7 +323,7 @@ fn finish(
             match classify(&e.detail) {
                 Verdict::Limit => {
                     set("pending", None)?;
-                    let note = format!("Penyedia menolak karena batas kirim. {text}");
+                    let note = t!("Penyedia menolak karena batas kirim. {text}", text);
                     campaigns::pause(&tx, id, Some(&note))?;
                 }
                 Verdict::Temporary if attempts <= RETRY.len() as i64 => {
@@ -365,10 +371,11 @@ fn should_stop(conn: &Connection, c: &Campaign) -> Result<Option<String>> {
     let problems = t.failed + t.uncertain;
     let tried = t.sent + problems;
     if tried >= 50 && t.bounced * 20 > tried && problems > c.accepted {
-        return Ok(Some(format!(
-            "Dihentikan otomatis karena {} dari {tried} email bounce, lebih dari 5%. Periksa \
+        return Ok(Some(t!(
+            "Dihentikan otomatis karena {bounced} dari {tried} email bounce, lebih dari 5%. Periksa \
              sumber daftar kontaknya sebelum melanjutkan.",
-            t.bounced
+            tried,
+            bounced = t.bounced
         )));
     }
     if problems < c.accepted + FAILED_IN_A_ROW {
@@ -382,9 +389,10 @@ fn should_stop(conn: &Connection, c: &Campaign) -> Result<Option<String>> {
         |r| r.get(0),
     )?;
     Ok((recent >= FAILED_IN_A_ROW).then(|| {
-        format!(
+        t!(
             "Dihentikan otomatis karena {FAILED_IN_A_ROW} email terakhir gagal. Lihat \
-             keterangan pada penerima yang gagal sebelum melanjutkan."
+             keterangan pada penerima yang gagal sebelum melanjutkan.",
+            FAILED_IN_A_ROW
         )
     }))
 }
@@ -395,13 +403,15 @@ fn not_connected(inner: &Inner, id: i64, account: i64, error: &Error) -> Result<
         let db = inner.db();
         if needs_login {
             accounts::set_state(db.conn(), account, "auth", Some(&error.to_string()))?;
-            let note = "Login akun pengirim ditolak. Login ulang, lalu lanjutkan kampanye ini.";
+            let note = t!("Login akun pengirim ditolak. Login ulang, lalu lanjutkan kampanye ini.");
             campaigns::pause(db.conn(), id, Some(note))?;
         } else {
             let answer = matches!(error, Error::Net(e) if e.is_answer());
             let pause = if answer { 10 * OFFLINE_WAIT } else { OFFLINE_WAIT };
-            let note =
-                format!("Belum bisa tersambung ke server pengirim. Dicoba lagi otomatis. {error}");
+            let note = t!(
+                "Belum bisa tersambung ke server pengirim. Dicoba lagi otomatis. {error}",
+                error
+            );
             wait(db.conn(), id, now() + pause, Some(&note))?;
         }
     }

@@ -2,7 +2,7 @@ use std::{cell::RefCell, fs, path::Path};
 
 use mail_core::{
     Database, Error, Result,
-    key::{DbKey, KeyStore, WindowsKeyStore},
+    key::{DbKey, KeyStore, SystemKeyStore},
 };
 use rusqlite::Connection;
 use tempfile::tempdir;
@@ -124,24 +124,24 @@ fn full_text_search_works_encrypted() {
     assert_no_plaintext(dir.path());
 }
 
-/// Memakai Credential Manager sungguhan dengan nama khusus tes, lalu dihapus.
+/// Memakai penyimpanan rahasia sungguhan milik sistem dengan nama khusus tes, lalu dihapus.
 #[test]
-fn windows_credential_manager_round_trip() {
-    struct Cleanup(WindowsKeyStore);
+fn system_key_store_round_trip() {
+    struct Cleanup(SystemKeyStore);
     impl Drop for Cleanup {
         fn drop(&mut self) {
             let _ = self.0.delete();
         }
     }
     let service = format!("rust-my-mail-test-{}", std::process::id());
-    let keys = Cleanup(WindowsKeyStore::new(&service).unwrap());
+    let keys = Cleanup(SystemKeyStore::new(&service).unwrap());
     assert!(keys.0.load().unwrap().is_none());
 
     let dir = tempdir().unwrap();
     let path = dir.path().join("mail.db");
     put(&Database::open_or_create(&path, &keys.0).unwrap());
 
-    let again = WindowsKeyStore::new(&service).unwrap();
+    let again = SystemKeyStore::new(&service).unwrap();
     assert_eq!(get(&Database::open_or_create(&path, &again).unwrap()), SECRET);
 
     keys.0.delete().unwrap();

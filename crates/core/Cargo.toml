@@ -32,8 +32,14 @@ sha2 = "0.11.3"
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
 tokio-native-tls = "0.3"
-windows-native-keyring-store = { version = "1.1", default-features = false }
 zeroize = { version = "1.9", features = ["serde"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = { version = "1.1", default-features = false }
+
+# Kunci database di Linux, lewat Secret Service (GNOME Keyring atau KWallet).
+[target.'cfg(not(windows))'.dependencies]
+dbus-secret-service-keyring-store = { version = "1.1", features = ["crypto-openssl"] }
 
 [dev-dependencies]
 reqwest = { version = "0.13.5", default-features = false }

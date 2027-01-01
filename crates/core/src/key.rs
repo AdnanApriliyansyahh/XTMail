@@ -2,7 +2,11 @@
 
 use std::collections::HashMap;
 
+#[cfg(not(windows))]
+use dbus_secret_service_keyring_store::Store;
 use keyring_core::{Entry, api::CredentialStoreApi};
+#[cfg(windows)]
+use windows_native_keyring_store::Store;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::{Error, Result};
@@ -51,16 +55,24 @@ pub trait KeyStore {
     fn save(&self, key: &DbKey) -> Result<()>;
 }
 
-/// Menyimpan kunci di Windows Credential Manager milik pengguna saat ini.
-pub struct WindowsKeyStore {
+/// Nama tempat kunci disimpan, untuk pesan ke pengguna.
+pub(crate) const PLACE: &str =
+    if cfg!(windows) { "Windows Credential Manager" } else { "GNOME Keyring / KWallet" };
+
+/// Menyimpan kunci di penyimpanan rahasia sistem milik pengguna saat ini: Windows Credential
+/// Manager, atau layanan Secret Service di Linux.
+pub struct SystemKeyStore {
     entry: Entry,
 }
 
-impl WindowsKeyStore {
+impl SystemKeyStore {
     pub fn new(service: &str) -> Result<Self> {
         // "Local": kunci tidak ikut berpindah ke komputer lain lewat roaming profile.
-        let options = HashMap::from([("persistence", "Local")]);
-        let entry = windows_native_keyring_store::Store::new()
+        let options = match cfg!(windows) {
+            true => HashMap::from([("persistence", "Local")]),
+            false => HashMap::new(),
+        };
+        let entry = Store::new()
             .and_then(|store| store.build(service, "database-key", Some(&options)))
             .map_err(Error::KeyStore)?;
         Ok(Self { entry })
@@ -71,7 +83,7 @@ impl WindowsKeyStore {
     }
 }
 
-impl KeyStore for WindowsKeyStore {
+impl KeyStore for SystemKeyStore {
     fn load(&self) -> Result<Option<DbKey>> {
         match self.entry.get_secret() {
             Ok(mut bytes) => {

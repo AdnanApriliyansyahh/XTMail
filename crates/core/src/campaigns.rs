@@ -14,11 +14,13 @@ use crate::{
     contacts::{self, Contact, PAGE_SIZE, Status},
     html,
     import::{self, Cell},
+    lang,
     outbox::{self, Draft, Format, Unsubscribe},
     parse::clean_line,
     segments,
     spam::{self, Spam},
     store::now,
+    t,
 };
 
 pub(crate) const DAY: i64 = 86_400;
@@ -339,7 +341,7 @@ pub(crate) fn create(conn: &Connection) -> Result<i64> {
     let account = accounts::list(conn)?
         .into_iter()
         .next()
-        .ok_or_else(|| Error::invalid("Tambahkan akun email lebih dulu."))?;
+        .ok_or_else(|| Error::invalid(t!("Tambahkan akun email lebih dulu.")))?;
     let tx = conn.unchecked_transaction()?;
     let content = new_content(&tx, account.id)?;
     tx.execute(
@@ -364,26 +366,26 @@ fn draft_only(conn: &Connection, id: i64) -> Result<Campaign> {
     let campaign = get(conn, id)?;
     match campaign.status.as_str() {
         "draft" => Ok(campaign),
-        _ => Err(Error::invalid(
-            "Kampanye ini sudah dijadwalkan atau dikirim, jadi tidak bisa diubah.",
-        )),
+        _ => Err(Error::invalid(t!(
+            "Kampanye ini sudah dijadwalkan atau dikirim, jadi tidak bisa diubah."
+        ))),
     }
 }
 
 pub(crate) fn save(conn: &Connection, c: &CampaignInput) -> Result<()> {
     let before = draft_only(conn, c.id)?;
     if before.parent_id.is_some() {
-        return Err(Error::invalid("Atur follow-up lewat kampanye pertamanya."));
+        return Err(Error::invalid(t!("Atur follow-up lewat kampanye pertamanya.")));
     }
     if !(0..=MAX_FOLLOW_DAYS).contains(&c.follow_days) {
-        return Err(Error::invalid("Follow-up harus antara 1 dan 30 hari."));
+        return Err(Error::invalid(t!("Follow-up harus antara 1 dan 30 hari.")));
     }
     let account = accounts::get(conn, c.account_id)?;
     if !(1..=10_000).contains(&c.daily_limit) {
-        return Err(Error::invalid("Batas harian harus antara 1 dan 10.000 email."));
+        return Err(Error::invalid(t!("Batas harian harus antara 1 dan 10.000 email.")));
     }
     if !(5..=3600).contains(&c.delay_seconds) {
-        return Err(Error::invalid("Jeda antar email harus antara 5 dan 3.600 detik."));
+        return Err(Error::invalid(t!("Jeda antar email harus antara 5 dan 3.600 detik.")));
     }
     let tx = conn.unchecked_transaction()?;
     tx.execute(
@@ -434,7 +436,7 @@ pub(crate) fn save(conn: &Connection, c: &CampaignInput) -> Result<()> {
 pub(crate) fn delete(conn: &Connection, id: i64) -> Result<()> {
     let campaign = draft_only(conn, id)?;
     if campaign.parent_id.is_some() {
-        return Err(Error::invalid("Atur follow-up lewat kampanye pertamanya."));
+        return Err(Error::invalid(t!("Atur follow-up lewat kampanye pertamanya.")));
     }
     let follow_up = campaign.follow_up.and_then(|f| f.content_id);
     let tx = conn.unchecked_transaction()?;
@@ -522,6 +524,14 @@ fn pieces(text: &str) -> Vec<std::result::Result<&str, (String, Option<&str>)>> 
         };
         // Editor bisa menyimpan spasi sebagai &nbsp;.
         let name = name.replace("&nbsp;", " ").replace('\u{a0}', " ").trim().to_lowercase();
+        // Nama Inggris berlaku di kedua bahasa, supaya kampanye tidak rusak saat bahasa diganti.
+        let name = match name.as_str() {
+            "name" => "nama".to_owned(),
+            "company" => "perusahaan".to_owned(),
+            "title" => "jabatan".to_owned(),
+            "phone" => "telepon".to_owned(),
+            _ => name,
+        };
         out.push(Err((name, fallback)));
         rest = tail;
     }
@@ -613,13 +623,13 @@ pub(crate) fn review(conn: &Connection, id: i64) -> Result<Review> {
     let recipients = matching(conn, &c.audience)?;
     let audience = audience_size(conn, &c.audience)?;
     if c.name.is_empty() {
-        problems.push("Isi nama kampanye.".to_owned());
+        problems.push(t!("Isi nama kampanye.").to_owned());
     }
     if audience.active == 0 {
-        problems.push("Belum ada kontak aktif yang dipilih sebagai penerima.".to_owned());
+        problems.push(t!("Belum ada kontak aktif yang dipilih sebagai penerima.").to_owned());
     }
     if c.scheduled_at.is_some_and(|at| at <= now()) {
-        problems.push("Waktu yang dijadwalkan sudah lewat.".to_owned());
+        problems.push(t!("Waktu yang dijadwalkan sudah lewat.").to_owned());
     }
     let (mut missing, mut large_files, mut spam) = (Vec::new(), Vec::new(), None);
     let is_active = |r: &&(i64, String, Status)| r.2 == Status::Active;
@@ -627,19 +637,20 @@ pub(crate) fn review(conn: &Connection, id: i64) -> Result<Review> {
         recipients.iter().filter(is_active).filter(|r| address::looks_mistyped(&r.1)).count()
             as i64;
     match c.content_id.map(|id| outbox::get(conn, id)).transpose()? {
-        None => problems.push("Isi email kampanye ini sudah tidak ada.".to_owned()),
+        None => problems.push(t!("Isi email kampanye ini sudah tidak ada.").to_owned()),
         Some(draft) => {
             if draft.subject.trim().is_empty() {
-                problems.push("Isi subjek email.".to_owned());
+                problems.push(t!("Isi subjek email.").to_owned());
             }
             if is_blank(&draft) {
-                problems.push("Isi email masih kosong.".to_owned());
+                problems.push(t!("Isi email masih kosong.").to_owned());
             }
             problems.extend(unfinished(&draft));
             let mut subjects = vec![draft.subject.as_str()];
             if !c.subject_b.is_empty() {
                 if clean_line(&draft.subject).eq_ignore_ascii_case(&c.subject_b) {
-                    problems.push("Subjek A dan B sama. Bedakan, atau matikan uji A/B.".to_owned());
+                    problems
+                        .push(t!("Subjek A dan B sama. Bedakan, atau matikan uji A/B.").to_owned());
                 }
                 subjects.push(&c.subject_b);
             }
@@ -660,12 +671,13 @@ pub(crate) fn review(conn: &Connection, id: i64) -> Result<Review> {
                         let found = unfinished(&follow).into_iter();
                         problems.extend(found.map(|p| format!("Follow-up: {p}")));
                     }
-                    _ => problems.push("Isi email follow-up masih kosong.".to_owned()),
+                    _ => problems.push(t!("Isi email follow-up masih kosong.").to_owned()),
                 }
             }
             for name in used.keys().filter(|n| !VARIABLES.contains(&n.as_str())) {
                 let name = html::to_text(name);
-                problems.push(format!("Variabel {{{{{name}}}}} tidak dikenal."));
+                problems
+                    .push(t!("Variabel {name} tidak dikenal.", name = format!("{{{{{name}}}}}")));
             }
             let mut needed: Vec<&str> =
                 VARIABLES.into_iter().filter(|n| used.get(*n) == Some(&true)).collect();
@@ -685,7 +697,7 @@ pub(crate) fn review(conn: &Connection, id: i64) -> Result<Review> {
             missing = needed
                 .into_iter()
                 .filter_map(|n| Some((n, *empty.get(n)?)).filter(|(_, count)| *count > 0))
-                .map(|(name, count)| MissingValue { name: name.to_owned(), count })
+                .map(|(name, count)| MissingValue { name: lang::text(name).to_owned(), count })
                 .collect();
             large_files = draft
                 .attachments
@@ -728,14 +740,14 @@ fn random_variants(count: usize) -> Result<Vec<&'static str>> {
 pub(crate) fn start(conn: &Connection, id: i64) -> Result<()> {
     let campaign = draft_only(conn, id)?;
     if campaign.parent_id.is_some() {
-        return Err(Error::invalid("Atur follow-up lewat kampanye pertamanya."));
+        return Err(Error::invalid(t!("Atur follow-up lewat kampanye pertamanya.")));
     }
     if let Some(problem) = review(conn, id)?.problems.into_iter().next() {
         return Err(Error::Invalid(problem));
     }
     let scheduled = campaign.scheduled_at.is_some();
     if !scheduled && let Some(reason) = inbox_not_ready(conn, campaign.account_id)? {
-        return Err(Error::invalid(format!("Kampanye belum bisa dimulai. {reason}")));
+        return Err(Error::invalid(t!("Kampanye belum bisa dimulai. {reason}", reason)));
     }
     let tx = conn.unchecked_transaction()?;
     let mut recipients = matching(&tx, &campaign.audience)?;
@@ -785,14 +797,15 @@ pub(crate) fn plan_follow_up(conn: &Connection, recipient: i64) -> Result<()> {
         conn.execute(
             "UPDATE campaigns SET status = 'running', started_at = coalesce(started_at, ?2),
                  finished_at = NULL, next_at = ?3, note = ?4, updated_at = ?2 WHERE id = ?1",
-            params![follow_up, now(), at, FOLLOW_UP_WAITS],
+            params![follow_up, now(), at, follow_up_waits()],
         )?;
     }
     Ok(())
 }
 
-pub(crate) const FOLLOW_UP_WAITS: &str =
-    "Menunggu waktu follow-up. Yang membalas lebih dulu tidak dikirimi.";
+pub(crate) fn follow_up_waits() -> &'static str {
+    t!("Menunggu waktu follow-up. Yang membalas lebih dulu tidak dikirimi.")
+}
 
 /// Alasan seorang penerima tidak perlu follow-up lagi.
 pub(crate) enum FollowUpCheck {
@@ -825,16 +838,16 @@ pub(crate) fn check_follow_up(
         Some((status, ..)) if ["pending", "sending"].contains(&status.as_str()) => {
             FollowUpCheck::Later
         }
-        Some((_, _, true, _, _)) => FollowUpCheck::Skip("Sudah membalas."),
+        Some((_, _, true, _, _)) => FollowUpCheck::Skip(t!("Sudah membalas.")),
         Some((_, _, _, true, _)) => {
-            FollowUpCheck::Skip("Email pertamanya bounce atau orangnya berhenti langganan.")
+            FollowUpCheck::Skip(t!("Email pertamanya bounce atau orangnya berhenti langganan."))
         }
         Some((status, ..)) if status != "sent" => {
-            FollowUpCheck::Skip("Email pertamanya tidak terkirim.")
+            FollowUpCheck::Skip(t!("Email pertamanya tidak terkirim."))
         }
-        Some((.., true)) => FollowUpCheck::Skip("Sudah mengirim email baru setelah kampanye."),
+        Some((.., true)) => FollowUpCheck::Skip(t!("Sudah mengirim email baru setelah kampanye.")),
         Some(_) => FollowUpCheck::Send,
-        None => FollowUpCheck::Skip("Tidak ada di kampanye pertamanya."),
+        None => FollowUpCheck::Skip(t!("Tidak ada di kampanye pertamanya.")),
     })
 }
 
@@ -852,9 +865,10 @@ pub(crate) fn inbox_not_ready(conn: &Connection, sender: Option<i64>) -> Result<
         )
         .optional()?;
     Ok(waiting.map(|email| {
-        format!(
+        t!(
             "Inbox {email} belum tersinkron, jadi permintaan berhenti langganan terbaru \
-             belum bisa dibaca."
+             belum bisa dibaca.",
+            email
         )
     }))
 }
@@ -876,7 +890,7 @@ pub(crate) fn resume(conn: &Connection, id: i64) -> Result<()> {
         params![id, tally.failed + tally.uncertain, now()],
     )?;
     match changed {
-        0 => Err(Error::invalid("Kampanye ini tidak sedang dijeda.")),
+        0 => Err(Error::invalid(t!("Kampanye ini tidak sedang dijeda."))),
         _ => Ok(()),
     }
 }
@@ -909,7 +923,7 @@ pub(crate) fn cancel(conn: &Connection, id: i64) -> Result<()> {
             )?;
             tx.execute("UPDATE campaigns SET follow_days = 0 WHERE id = ?1", [id])?;
         }
-        _ => return Err(Error::invalid("Kampanye ini tidak sedang berjalan.")),
+        _ => return Err(Error::invalid(t!("Kampanye ini tidak sedang berjalan."))),
     }
     tx.commit()?;
     Ok(())
@@ -927,11 +941,11 @@ pub(crate) fn resolve(conn: &Connection, recipient: i64, resend: bool) -> Result
         .optional()?
         .ok_or(Error::NotFound)?;
     if status != "uncertain" {
-        return Err(Error::invalid("Status penerima ini sudah berubah."));
+        return Err(Error::invalid(t!("Status penerima ini sudah berubah.")));
     }
     if resend {
         if get(&tx, campaign)?.status == "cancelled" {
-            return Err(Error::invalid("Kampanye ini sudah dibatalkan."));
+            return Err(Error::invalid(t!("Kampanye ini sudah dibatalkan.")));
         }
         tx.execute(
             "UPDATE campaign_recipients SET status = 'pending', error = NULL, next_at = 0 WHERE id = ?1",
@@ -954,24 +968,59 @@ pub(crate) fn resolve(conn: &Connection, recipient: i64, resend: bool) -> Result
     Ok(())
 }
 
-/// Akun yang masih dibutuhkan kampanye tidak boleh dihapus, karena isi kampanye ikut hilang.
+/// Akun yang masih dipakai kampanye terjadwal, berjalan, atau dijeda tidak boleh dihapus, karena
+/// isi dan antreannya ikut hilang. Draf tidak menahan, lihat `release_drafts`.
 pub(crate) fn check_account_free(conn: &Connection, account: i64) -> Result<()> {
     let name: Option<String> = conn
         .query_row(
-            "SELECT iif(name = '', 'Tanpa nama', name) FROM campaigns WHERE account_id = ?1
-                 AND status NOT IN ('done', 'cancelled')
-                 AND NOT (status = 'draft' AND parent_id IS NOT NULL) ORDER BY id DESC LIMIT 1",
+            "SELECT name FROM campaigns WHERE account_id = ?1
+                 AND status NOT IN ('draft', 'done', 'cancelled') ORDER BY id DESC LIMIT 1",
             [account],
             |r| r.get(0),
         )
         .optional()?;
     match name {
         None => Ok(()),
-        Some(name) => Err(Error::invalid(format!(
+        Some(name) => Err(Error::invalid(t!(
             "Akun ini dipakai kampanye \"{name}\" yang belum selesai. Batalkan, hapus, atau \
-             ganti pengirim kampanye itu dulu."
+             ganti pengirim kampanye itu dulu.",
+            name
         ))),
     }
+}
+
+/// Draf kampanye milik akun yang akan dihapus berpindah ke akun lain. Jika tidak ada akun lain,
+/// draf itu dihapus, dan isinya ikut terhapus bersama akunnya.
+pub(crate) fn release_drafts(conn: &Connection, account: i64) -> Result<()> {
+    const DRAFTS: &str = "SELECT id FROM campaigns
+        WHERE account_id = ?1 AND status = 'draft' AND parent_id IS NULL";
+    let other: Option<(i64, String)> = conn
+        .query_row(
+            "SELECT id, email FROM accounts WHERE id <> ?1 ORDER BY id LIMIT 1",
+            [account],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let Some((other, email)) = other else {
+        conn.execute(&format!("DELETE FROM campaigns WHERE id IN ({DRAFTS})"), [account])?;
+        return Ok(());
+    };
+    // Isi dulu, karena setelah pengirimnya berganti draf itu tidak lagi ditemukan lewat akunnya.
+    conn.execute(
+        &format!(
+            "UPDATE outbox SET account_id = ?2 WHERE id IN (SELECT content_id FROM campaigns
+                 WHERE id IN ({DRAFTS}) OR parent_id IN ({DRAFTS}))"
+        ),
+        params![account, other],
+    )?;
+    conn.execute(
+        &format!(
+            "UPDATE campaigns SET account_id = ?2, sender = ?3
+                 WHERE id IN ({DRAFTS}) OR parent_id IN ({DRAFTS})"
+        ),
+        params![account, other, email],
+    )?;
+    Ok(())
 }
 
 // ---------------------------------------------------------------- email untuk satu penerima
@@ -979,7 +1028,7 @@ pub(crate) fn check_account_free(conn: &Connection, account: i64) -> Result<()> 
 /// Isi kampanye dengan subjek untuk versi `a` atau `b`. Follow-up memakai subjek email
 /// pertamanya, karena dikirim sebagai balasan di percakapan yang sama.
 fn content(conn: &Connection, campaign: &Campaign, variant: &str) -> Result<Draft> {
-    let gone = || Error::invalid("Isi email kampanye ini sudah tidak ada.");
+    let gone = || Error::invalid(t!("Isi email kampanye ini sudah tidak ada."));
     let mut draft = outbox::get(conn, campaign.content_id.ok_or_else(gone)?)?;
     if let Some(parent) = campaign.parent_id {
         let first = content(conn, &get(conn, parent)?, variant)?.subject;
@@ -1014,9 +1063,9 @@ pub(crate) fn message(
     let account = accounts::get(conn, draft.account_id)?;
     personalise(&mut draft, contact);
     if test {
-        draft.subject = format!("[Tes] {}", draft.subject);
+        draft.subject = t!("[Tes] {subject}", subject = draft.subject);
     }
-    let address = contact.email.parse().map_err(|_| Error::invalid("Alamat tidak valid."))?;
+    let address = contact.email.parse().map_err(|_| Error::invalid(t!("Alamat tidak valid.")))?;
     let name = clean_line(&contact.name);
     draft.to = Mailbox::new((!name.is_empty()).then_some(name), address).to_string();
     let domain = account.email.rsplit_once('@').map_or("localhost", |(_, d)| d);
@@ -1030,7 +1079,7 @@ fn unsubscribe(account: &Account, code: &str) -> Unsubscribe {
     Unsubscribe {
         sender: account.name.clone(),
         email: account.email.clone(),
-        subject: format!("Berhenti berlangganan {code}"),
+        subject: t!("Berhenti berlangganan {code}", code),
     }
 }
 
@@ -1048,8 +1097,8 @@ fn sample(conn: &Connection, campaign: &Campaign) -> Result<Contact> {
         id: 0,
         name: "Budi Santoso".into(),
         email: "budi@contoh.id".into(),
-        company: "PT Contoh".into(),
-        title: "Manajer Umum".into(),
+        company: t!("PT Contoh").into(),
+        title: t!("Manajer Umum").into(),
         phone: "0812 0000 0000".into(),
         notes: String::new(),
         consent: String::new(),
@@ -1195,12 +1244,12 @@ pub(crate) fn recipients(conn: &Connection, q: &RecipientQuery) -> Result<Recipi
 pub(crate) fn status_label(r: &Recipient) -> &'static str {
     match r.status.as_str() {
         "failed" if r.bounced_at.is_some() => "Bounce",
-        "failed" => "Gagal",
-        "sent" => "Terkirim",
-        "skipped" => "Dilewati",
-        "uncertain" => "Tidak pasti",
-        "sending" => "Sedang dikirim",
-        _ => "Dalam antrean",
+        "failed" => t!("Gagal"),
+        "sent" => t!("Terkirim"),
+        "skipped" => t!("Dilewati"),
+        "uncertain" => t!("Tidak pasti"),
+        "sending" => t!("Sedang dikirim"),
+        _ => t!("Dalam antrean"),
     }
 }
 
@@ -1227,15 +1276,15 @@ pub(crate) fn export_recipients(conn: &Connection, campaign: i64, path: &Path) -
         })
         .collect();
     let headers = [
-        "Nama",
+        t!("Nama"),
         "Email",
-        "Perusahaan",
+        t!("Perusahaan"),
         "Status",
-        "Waktu kirim",
-        "Dibalas",
-        "Berhenti langganan",
-        "Keterangan",
-        "Versi subjek",
+        t!("Waktu kirim"),
+        t!("Dibalas"),
+        t!("Berhenti langganan"),
+        t!("Keterangan"),
+        t!("Versi subjek"),
     ];
     import::write(path, &headers, &rows)
 }
@@ -1269,18 +1318,18 @@ pub(crate) fn report(conn: &Connection, since: Option<i64>) -> Result<Report> {
 
 pub(crate) fn export_report(conn: &Connection, since: Option<i64>, path: &Path) -> Result<()> {
     let headers = [
-        "Kampanye",
-        "Pengirim",
-        "Mulai",
-        "Penerima",
-        "Terkirim",
+        t!("Kampanye"),
+        t!("Pengirim"),
+        t!("Mulai"),
+        t!("Penerima"),
+        t!("Terkirim"),
         "Bounce",
-        "Gagal lainnya",
-        "Dilewati",
-        "Tidak pasti",
-        "Menunggu",
-        "Balasan",
-        "Berhenti langganan",
+        t!("Gagal lainnya"),
+        t!("Dilewati"),
+        t!("Tidak pasti"),
+        t!("Menunggu"),
+        t!("Balasan"),
+        t!("Berhenti langganan"),
     ];
     let rows: Vec<Vec<Cell>> = report(conn, since)?
         .campaigns
@@ -1332,7 +1381,7 @@ pub(crate) fn templates(conn: &Connection) -> Result<Vec<Template>> {
 pub(crate) fn save_template(conn: &Connection, campaign: i64, name: &str) -> Result<()> {
     let name = contacts::clean_tag(name);
     if name.is_empty() {
-        return Err(Error::invalid("Isi nama template."));
+        return Err(Error::invalid(t!("Isi nama template.")));
     }
     let content = get(conn, campaign)?.content_id.ok_or(Error::NotFound)?;
     let tx = conn.unchecked_transaction()?;

@@ -1,14 +1,17 @@
 //! Sambungan dan login IMAP.
 
+use std::io::ErrorKind;
+
 use async_imap::{Authenticator, error::Error as ImapError};
 use zeroize::Zeroizing;
 
 use crate::{
     accounts::{Login, Secret},
-    net::{self, BoxStream, NetError, NetErrorKind, NetResult, Security, timed},
+    net::{self, BoxStream, NetError, NetErrorKind, NetResult, Security, Unended, timed},
+    t,
 };
 
-pub(crate) type Session = async_imap::Session<BoxStream>;
+pub(crate) type Session = async_imap::Session<Unended>;
 
 impl From<ImapError> for NetError {
     fn from(error: ImapError) -> Self {
@@ -17,6 +20,9 @@ impl From<ImapError> for NetError {
                 Self::new(NetErrorKind::Rejected, server_text(&text))
             }
             ImapError::ConnectionLost => Self::new(NetErrorKind::Lost, ""),
+            ImapError::Io(e) if e.kind() == ErrorKind::UnexpectedEof => {
+                Self::new(NetErrorKind::Lost, "")
+            }
             ImapError::Io(e) => Self::new(NetErrorKind::Lost, e),
             // Teks asli error parse bisa memuat potongan isi email.
             _ => Self::new(NetErrorKind::Protocol, ""),
@@ -29,10 +35,13 @@ fn server_text(text: &str) -> &str {
     text.split_once("info: Some(\"").and_then(|(_, rest)| rest.strip_suffix("\")")).unwrap_or(text)
 }
 
-async fn greeting(client: &mut async_imap::Client<BoxStream>) -> NetResult<()> {
+async fn greeting(client: &mut async_imap::Client<Unended>) -> NetResult<()> {
     match client.read_response().await {
         Ok(Some(_)) => Ok(()),
         Ok(None) => Err(NetError::new(NetErrorKind::Lost, "")),
+        Err(e) if e.kind() == ErrorKind::UnexpectedEof => {
+            Err(NetError::new(NetErrorKind::Lost, ""))
+        }
         Err(_) => Err(NetError::new(NetErrorKind::Protocol, "")),
     }
 }
@@ -45,15 +54,15 @@ pub(crate) async fn login(login: &Login) -> NetResult<Session> {
         if server.security == Security::Tls {
             stream = net::start_tls(&server.host, stream).await?;
         }
-        let mut client = async_imap::Client::new(stream);
+        let mut client = async_imap::Client::new(Unended(stream));
         greeting(&mut client).await?;
         if server.security == Security::StartTls {
             client.run_command_and_check_ok("STARTTLS", None).await.map_err(|e| match e {
                 ImapError::No(_) | ImapError::Bad(_) => NetError::new(NetErrorKind::NoStartTls, ""),
                 e => e.into(),
             })?;
-            client =
-                async_imap::Client::new(net::start_tls(&server.host, client.into_inner()).await?);
+            let stream = net::start_tls(&server.host, client.into_inner().0).await?;
+            client = async_imap::Client::new(Unended(stream));
         }
         let session = match &login.secret {
             Secret::Password(password) => client.login(&login.username, password.as_str()).await,
@@ -88,7 +97,7 @@ fn login_error(error: ImapError) -> NetError {
             NetError::new(NetErrorKind::Auth, server_text(text))
         }
         ImapError::Validate(_) => {
-            NetError::new(NetErrorKind::Auth, "karakter tidak didukung server")
+            NetError::new(NetErrorKind::Auth, t!("karakter tidak didukung server"))
         }
         _ => error.into(),
     }

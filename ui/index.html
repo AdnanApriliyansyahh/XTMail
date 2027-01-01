@@ -8,13 +8,24 @@
   </head>
   <body>
     <header id="titlebar" class="titlebar" data-tauri-drag-region>
-      <div class="brand" data-tauri-drag-region><span class="logo" data-icon="mail"></span>XTMail</div>
+      <div class="brand" data-tauri-drag-region>
+        <span id="head-icon" class="logo"><span data-icon="mail"></span></span>
+        <h1 id="head-title" data-tauri-drag-region>XTMail</h1>
+        <span id="head-note" class="head-note" role="status" hidden></span>
+        <button id="account-button" class="quiet account-button" type="button" title="Ganti atau kelola akun" popovertarget="account-menu" hidden><span class="label mono"></span><span data-icon="down"></span></button>
+      </div>
       <div class="search">
         <span data-icon="search"></span>
         <input id="search" type="search" placeholder="Cari pengirim, subjek, atau isi" aria-label="Cari email" title="Cari (Ctrl+K atau /)" autocomplete="off" spellcheck="false" />
+        <div id="head-search" hidden></div>
         <kbd aria-hidden="true">Ctrl+K</kbd>
       </div>
-      <div class="titlebar-end" data-tauri-drag-region><button id="me" class="avatar small" type="button" hidden></button></div>
+      <div class="titlebar-end" data-tauri-drag-region>
+        <button id="theme" class="soft" type="button" title="Ganti tema" hidden></button>
+        <div id="head-actions" class="head-actions"></div>
+        <button id="new" class="primary" type="button" title="Tulis email (N)" hidden><span data-icon="edit"></span>Tulis Email</button>
+        <button id="lock" class="icon" type="button" title="Kunci aplikasi (Ctrl+L)" aria-label="Kunci aplikasi (Ctrl+L)" hidden><span data-icon="lock"></span></button>
+      </div>
     </header>
 
     <section id="start" class="start">
@@ -25,53 +36,47 @@
     </section>
 
     <div id="app" class="app" hidden>
-      <nav class="rail" aria-label="Menu utama">
-        <button type="button" data-view="mail" aria-current="page"><span data-icon="mail"></span>Email</button>
-        <button type="button" data-view="contacts"><span data-icon="users"></span>Kontak</button>
-        <button type="button" data-view="campaigns"><span data-icon="megaphone"></span>Kampanye</button>
-        <button type="button" data-view="reports"><span data-icon="chart"></span>Laporan</button>
+      <div class="strip">
+        <nav class="pills" aria-label="Folder">
+          <ul id="places"></ul>
+          <button id="more-folders" class="pill-button" type="button" popovertarget="folder-menu"><span class="label">Folder lain</span><span id="more-count" class="count" hidden></span><span data-icon="down"></span></button>
+        </nav>
         <span class="grow"></span>
-        <button id="lock" type="button" title="Kunci aplikasi (Ctrl+L)" hidden><span data-icon="lock"></span>Kunci</button>
-        <button id="settings" type="button" title="Pengaturan (Ctrl+,)"><span data-icon="settings"></span>Pengaturan</button>
-      </nav>
-
-      <nav class="panel sidebar" aria-label="Folder dan akun">
-        <button id="new" class="primary" type="button" title="Tulis email (N)"><span data-icon="plus"></span>Tulis Email</button>
-        <ul id="inbox-place"></ul>
-        <h2>Akun email</h2>
-        <ul id="accounts"></ul>
-        <button id="add-account" class="quiet" type="button"><span data-icon="plus"></span>Tambah akun</button>
-        <h2>Folder</h2>
-        <ul id="places"></ul>
-        <div id="other-title" class="group-title" hidden>
-          <h2>Folder lain</h2>
-          <button id="new-folder" class="icon" type="button" title="Buat folder" aria-label="Buat folder"><span data-icon="plus"></span></button>
+        <div id="filters" class="tabs" role="group" aria-label="Saring email">
+          <button type="button" data-filter="all" aria-pressed="true">Semua</button>
+          <button type="button" data-filter="unread" aria-pressed="false">Belum dibaca</button>
+          <button type="button" data-filter="attachments" aria-pressed="false">Berlampiran</button>
         </div>
-        <ul id="others"></ul>
-      </nav>
+        <button id="select" class="soft icon" type="button" title="Pilih beberapa email (X)" aria-label="Pilih beberapa email" aria-pressed="false"><span data-icon="checklist"></span></button>
+        <button id="sync" class="soft icon" type="button" title="Periksa email baru (F5)" aria-label="Periksa email baru"><span data-icon="refresh"></span></button>
+      </div>
 
-      <section class="panel list" aria-labelledby="list-title">
-        <header>
-          <div id="list-head" class="row">
-            <h1 id="list-title"></h1>
-            <span id="list-count" class="count" hidden></span>
-            <span class="grow"></span>
-            <button id="select" class="quiet icon" type="button" title="Pilih beberapa email (X)" aria-label="Pilih beberapa email" aria-pressed="false"><span data-icon="checklist"></span></button>
-            <button id="sync" class="quiet icon" type="button" title="Periksa email baru (F5)" aria-label="Periksa email baru"><span data-icon="refresh"></span></button>
-          </div>
-          <div id="selection" class="row selection" role="toolbar" aria-label="Tindakan untuk email terpilih" hidden></div>
-          <div id="filters" class="tabs" role="group" aria-label="Saring email">
-            <button type="button" data-filter="all" aria-pressed="true">Semua</button>
-            <button type="button" data-filter="unread" aria-pressed="false">Belum dibaca</button>
-            <button type="button" data-filter="attachments" aria-pressed="false">Berlampiran</button>
-          </div>
-        </header>
-        <div id="banners"></div>
+      <section class="list" aria-labelledby="list-title">
+        <h2 id="list-title" class="sr"></h2>
+        <div id="selection" class="row selection" role="toolbar" aria-label="Tindakan untuk email terpilih" hidden></div>
+        <div id="banners" class="banners"></div>
         <div id="rows" class="rows"></div>
       </section>
 
       <article id="reader" class="panel reader" aria-label="Isi percakapan"></article>
       <main id="view" class="view" hidden></main>
+
+      <nav class="dock" aria-label="Menu utama">
+        <button type="button" data-view="mail" aria-current="page"><span data-icon="mail"></span>Email</button>
+        <button type="button" data-view="contacts"><span data-icon="users"></span>Kontak</button>
+        <button type="button" data-view="campaigns"><span data-icon="megaphone"></span>Kampanye</button>
+        <button type="button" data-view="reports"><span data-icon="chart"></span>Laporan</button>
+        <button type="button" data-view="settings" title="Pengaturan (Ctrl+,)"><span data-icon="settings"></span>Pengaturan</button>
+      </nav>
+
+      <div id="account-menu" class="menu" popover aria-label="Akun email">
+        <ul id="accounts"></ul>
+        <button id="add-account" class="quiet" type="button"><span data-icon="plus"></span>Tambah akun</button>
+      </div>
+      <div id="folder-menu" class="menu" popover aria-label="Folder lain">
+        <ul id="others"></ul>
+        <button id="new-folder" class="quiet" type="button"><span data-icon="plus"></span>Buat folder</button>
+      </div>
     </div>
 
     <section id="compose" class="compose" role="dialog" aria-label="Tulis email" hidden></section>

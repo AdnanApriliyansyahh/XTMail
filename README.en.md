@@ -2,40 +2,26 @@
 
 [Bahasa Indonesia](README.md) | **English**
 
-A desktop email app for Windows that brings several email accounts, your contact list, and email marketing campaigns together in one place. Everything runs on your own computer, with no hosting, VPS, or cloud subscription.
+A desktop email app for Windows that brings all your email accounts, contact lists, and email marketing campaigns into one place. Everything runs on your own computer, with no hosting, VPS, or cloud subscription.
 
-XTMail is made for marketing and sales staff, for example at hotels, who answer clients from many accounts every day, manage client lists, and send offers.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gambar/en/email-gelap.png">
+  <img alt="XTMail inbox with three accounts in one list" src="docs/gambar/en/email.png">
+</picture>
 
-Developed by **XTrovert Dev**.
-
-**[Download the XTMail 0.1.0 installer for Windows](https://github.com/AdnanApriliyansyahh/XTMail/releases/download/v0.1.0/XTMail_0.1.0_x64-setup.exe)** (7.4 MB), then follow [Getting started](#getting-started).
+**[Download XTMail 0.2.0 for Windows](https://github.com/AdnanApriliyansyahh/XTMail/releases/download/v0.2.0/XTMail_0.2.0_x64-setup.exe)** (7.3 MB), then follow [Getting started](#getting-started).
 
 [![Support me on Saweria](https://img.shields.io/badge/Support_me_on_Saweria-faae2b?style=for-the-badge)](https://saweria.co/XTrovert)
 
-> **Status:** version 0.1.0, still in development. The features below work and have been tested with a mock mail server. Google and Outlook login and campaign sending have not been tested with the real providers yet.
+XTMail is made by **XTrovert Dev** for marketing and sales staff, for example in hotels, who reply to clients from several accounts, manage client lists, and send offers every day. The app is free and available in English and Indonesian, following your Windows display language. You can switch in **Settings > Appearance**.
 
-> **Language:** the app's interface is in Indonesian only. This guide gives the Indonesian button and menu names as they appear on screen, with a translation where needed.
-
-![XTMail inbox](docs/gambar/email.png)
+> **Status:** version 0.2.0, still in development. The features below work and have been tested with a mock mail server. Google and Outlook login and campaign sending have not been tested with the real providers yet.
 
 ## Table of contents
 
-- [Problems it solves](#problems-it-solves)
-- [Highlights](#highlights)
-- [Screenshots](#screenshots)
-- [Features](#features)
-- [Getting started](#getting-started)
-- [How campaign sending works](#how-campaign-sending-works)
-- [Keyboard shortcuts](#keyboard-shortcuts)
-- [Security and privacy](#security-and-privacy)
-- [Limitations](#limitations)
-- [Troubleshooting](#troubleshooting)
-- [Running from source](#running-from-source)
-- [Technology](#technology)
-- [Developer guide](#developer-guide)
-- [What's next](#whats-next)
-- [Documentation](#documentation)
-- [Support development](#support-development)
+**For users:** [Problems it solves](#problems-it-solves) · [Highlights](#highlights) · [Screenshots](#screenshots) · [Features](#features) · [Getting started](#getting-started) · [How campaign sending works](#how-campaign-sending-works) · [Keyboard shortcuts](#keyboard-shortcuts) · [Security and privacy](#security-and-privacy) · [Limitations](#limitations) · [Troubleshooting](#troubleshooting) · [Support development](#support-development)
+
+**For developers:** [Running from source](#running-from-source) · [Technology](#technology) · [Developer guide](#developer-guide) · [What's next](#whats-next) · [Documentation](#documentation)
 
 ## Problems it solves
 
@@ -52,7 +38,7 @@ Developed by **XTrovert Dev**.
 - **Protects your sender reputation.** There is a daily limit, a random delay between emails, SPF/DKIM/DMARC checks, and an automatic stop when too many emails bounce.
 - **Safe reading.** Scripts are removed, remote tracking images are blocked until you allow them, and full link addresses are shown before they open.
 - **Honest report numbers.** Reports use the same data as the recipient log. Things that cannot be measured, such as clicks, are not made up.
-- **Indonesian interface**, with light and dark modes and keyboard shortcuts.
+- **English and Indonesian interface**, with light and dark modes you can switch from the top bar, and keyboard shortcuts.
 
 ### Compared with bulk mail over BCC
 
@@ -67,15 +53,24 @@ Developed by **XTrovert Dev**.
 
 ## Screenshots
 
-| Contacts | Writing a campaign |
-|---|---|
-| ![Contacts screen](docs/gambar/kontak.png) | ![Writing campaign content](docs/gambar/kampanye-isi.png) |
+Every screen has a light and a dark mode. Switch with the button in the top bar.
 
-| Campaign progress | Report, dark mode |
+| Contacts | Campaign list |
 |---|---|
-| ![Campaign progress](docs/gambar/kampanye-progres.png) | ![Report in dark mode](docs/gambar/laporan-gelap.png) |
+| ![Contacts](docs/gambar/en/kontak.png) | ![Campaign list](docs/gambar/en/kampanye.png) |
+| Lists, tags, and status for each client, with history beside the table | Status, progress, and replies for each campaign |
 
-The names, addresses, and companies in all images are sample data.
+| Building a campaign | Campaign progress |
+|---|---|
+| ![Building a campaign](docs/gambar/en/kampanye-isi.png) | ![Campaign progress](docs/gambar/en/kampanye-progres.png) |
+| Four steps, with pre-send checks on the right | The status of each recipient while a campaign runs |
+
+| Reports | Settings |
+|---|---|
+| ![Reports](docs/gambar/en/laporan-gelap.png) | ![Settings](docs/gambar/en/pengaturan-gelap.png) |
+| Sent emails, replies, bounces, and unsubscribes | Language, notifications, and the donation button, on the same page as accounts and backup |
+
+Names, addresses, and companies in all screenshots are sample data.
 
 ## Features
 
@@ -84,7 +79,7 @@ The names, addresses, and companies in all images are sample data.
 - Multiple accounts: Gmail, Outlook, Yahoo, and your own IMAP/SMTP server
 - A unified inbox with a colour and short name for each account
 - Select many emails at once to mark, archive, move, or delete them
-- Other server folders and labels are shown, searchable, and available as move targets. Create a new folder with the + button next to "Folder lain" (Other folders)
+- Other server folders and labels are shown, searchable, and available as move targets. Create a new folder from the **Other folders** menu
 - Archive to tidy the inbox without deleting email
 - Undo a delete or move straight from the message at the bottom of the screen
 - Address suggestions while writing, from your contacts and from people you have exchanged email with
@@ -115,8 +110,8 @@ The names, addresses, and companies in all images are sample data.
 
 ### Campaigns
 
-- Four steps: Penerima (Recipients), Isi Email (Content), Pengiriman (Sending), Tinjau (Review)
-- Content that adapts to the recipient, for example `{{nama|Bapak/Ibu}}`
+- Four steps: Recipients, Email Content, Delivery, Review
+- Content that adapts to the recipient, for example `{{name|there}}`
 - Drag-and-drop block editor: headings, text, images, buttons, dividers, and spacing. A formatted editor, HTML code, and plain text are available too
 - Templates, attachments, previews, and test emails
 - A spam risk estimate and warnings about mistyped addresses before sending
@@ -142,25 +137,25 @@ The names, addresses, and companies in all images are sample data.
 
 ### Install the app
 
-1. Download [`XTMail_0.1.0_x64-setup.exe`](release/XTMail_0.1.0_x64-setup.exe) from the `release` folder.
+1. Download [`XTMail_0.2.0_x64-setup.exe`](release/XTMail_0.2.0_x64-setup.exe) from the `release` folder.
 2. Run the file. XTMail is installed for the current Windows user, without administrator rights.
 3. If a SmartScreen warning appears, click **More info**, then **Run anyway**. The warning appears because the installer is not signed yet.
 
 To make sure the file has not been changed, run `Get-FileHash` in PowerShell and compare the result:
 
 ```powershell
-Get-FileHash .\XTMail_0.1.0_x64-setup.exe
+Get-FileHash .\XTMail_0.2.0_x64-setup.exe
 ```
 
 ```
-9E36AFC95AAD9E07C99CC8FEB1DBC1655F54B0234DAB31A62B404F73C83015F2
+65CE1FAD628D6DC61CA45EF59762879155DD986564FA3A723568FA2391E96A9A
 ```
 
 ### Update or uninstall
 
 - **Update:** quit XTMail from its icon near the clock, then run the new installer. Your accounts, email, and contacts are kept.
 - **Uninstall:** use **Windows Settings > Apps**. Your data is kept, so your accounts appear again if you reinstall XTMail.
-- **Uninstall and delete your data:** tick **Hapus juga akun, email, dan draf di komputer ini** (Also delete accounts, email, and drafts on this computer) while uninstalling. This cannot be undone, so make a backup first.
+- **Uninstall and delete your data:** tick **Delete the application data** while uninstalling. This cannot be undone, so make a backup first.
 
 ### 1. Connect an email account
 
@@ -171,37 +166,37 @@ Open the app and choose your provider.
 | Gmail | Browser login, or an app password if no Client ID has been set |
 | Outlook | Browser login. Requires a Client ID |
 | Yahoo | An app password from Yahoo Account Security |
-| Email lain (Other email) | Address, password, and IMAP and SMTP servers. The app tries both before saving |
+| Other email | Address, password, and IMAP and SMTP servers. The app tries both before saving |
 
-To **remove an account**, open **Pengaturan** (Settings, `Ctrl+,`) and choose **Hapus** (Delete) in the email accounts section, or click the `⋯` button next to the account. Its email, drafts, and login data are deleted from this computer. Email on the server, contacts, and campaign reports are kept. An account used by an unfinished campaign can only be removed after that campaign is cancelled, deleted, or given another sender.
+To **remove an account**, open **Settings** (`Ctrl+,`) and choose **Delete** in the email accounts section, or click **All accounts** at the top left of the Email screen and then the `⋯` button next to the account. Its email, drafts, and login data are deleted from this computer. Email on the server, contacts, and campaign reports are kept. Draft campaigns from that account move to another account, or are deleted if there is no other account. An account used by a scheduled, running, or paused campaign can only be removed after that campaign finishes or is cancelled.
 
 ### 2. Add contacts
 
-Open **Kontak** (Contacts), then choose **Impor Excel/CSV**. Example file:
+Open **Contacts**, then choose **Import Excel/CSV**. Example file:
 
-| Nama | Email | Perusahaan | Telepon | Tag |
+| Name | Email | Company | Phone | Tag |
 |---|---|---|---|---|
-| Budi Santoso | budi@contoh.id | PT Contoh | 0411000000 | Meeting |
+| Budi Santoso | budi@contoh.id | Example Ltd | 0411000000 | Meeting |
 
-The columns are name, email, company, phone, and tag. Your headings may be different: the app guesses them, and you can change the match before importing. Only the email column is required.
+Your headings may be different, in English or Indonesian: the app guesses them, and you can change the match before importing. Only the email column is required.
 
 ### 3. Send your first campaign
 
-1. Open **Kampanye** (Campaigns), then choose **Buat Kampanye** (Create campaign).
+1. Open **Campaigns**, then choose **New Campaign**.
 2. Choose recipients from all contacts, or from certain lists and tags.
-3. Write the subject and content. Use the **Nama** (Name) or **Perusahaan** (Company) button to insert recipient data.
+3. Write the subject and content. Use the **Name** or **Company** button to insert recipient data.
 4. Set the sender account, daily limit, delay, and schedule.
-5. Check the result in **Tinjau** (Review), send a test email to your own account, then start.
+5. Check the result in **Review**, send a test email to your own account, then start.
 
 Start with a small number, especially from an account or domain that has never sent bulk mail.
 
 ### 4. Set up backups
 
-1. Open **Pengaturan > Backup**, then click **Atur backup** (Set up backup).
+1. Open **Settings > Backup**, then click **Set up backup**.
 2. Choose a folder. A USB drive, another drive, or a synced folder such as OneDrive is best, so the backup survives if the laptop breaks or is lost.
 3. Create a recovery password and write it down somewhere other than this computer. If you forget it, nobody can open the backup.
 
-To restore, click **Pulihkan dari backup…** (Restore from backup) on the first screen or in Settings, then choose the `.xtbackup` file. After that:
+To restore, click **Restore from backup…** on the first screen or in Settings, then choose the `.xtbackup` file. After that:
 
 - Email accounts need to log in again, except accounts that are still connected on the same computer.
 - Unfinished campaigns are paused. Email sent after the backup was made is not recorded, so check your Sent folder before continuing them.
@@ -211,12 +206,14 @@ To restore, click **Pulihkan dari backup…** (Restore from backup) on the first
 
 | Text | Result |
 |---|---|
-| `{{nama}}` | Contact name |
-| `{{perusahaan}}` | Company name |
-| `{{jabatan}}` | Job title |
-| `{{telepon}}` | Phone number |
+| `{{name}}` | Contact name |
+| `{{company}}` | Company name |
+| `{{title}}` | Job title |
+| `{{phone}}` | Phone number |
 | `{{email}}` | Email address |
-| `{{nama\|Bapak/Ibu}}` | Contact name, or "Bapak/Ibu" (Sir/Madam) when empty |
+| `{{name\|there}}` | Contact name, or "there" when empty |
+
+The Indonesian names `{{nama}}`, `{{perusahaan}}`, `{{jabatan}}`, and `{{telepon}}` work in both languages too.
 
 ## How campaign sending works
 
@@ -239,12 +236,12 @@ The daily limit counts the last 24 hours and combines all campaigns and ordinary
 
 | Recipient status | Meaning |
 |---|---|
-| Dalam antrean (Queued) | Not sent yet |
-| Terkirim (Sent) | Accepted by the sending server |
+| Queued | Not sent yet |
+| Sent | Accepted by the sending server |
 | Bounce | The address was rejected. The contact receives no more campaigns |
-| Gagal (Failed) | Not sent for another reason, shown in the Aktivitas (Activity) column |
-| Dilewati (Skipped) | The contact unsubscribed before their turn, or the campaign was cancelled |
-| Tidak pasti (Uncertain) | Interrupted while sending. You choose to send again or treat it as sent |
+| Failed | Not sent for another reason, shown in the Activity column |
+| Skipped | The contact unsubscribed before their turn, or the campaign was cancelled |
+| Uncertain | Interrupted while sending. You choose to send again or treat it as sent |
 
 ## Keyboard shortcuts
 
@@ -271,12 +268,12 @@ The daily limit counts the last 24 hours and combines all campaigns and ordinary
 - **Storage:** data is kept in `%LOCALAPPDATA%\com.rustmymail.desktop\mail.db` and is encrypted. The file cannot be opened without the key in Windows Credential Manager on the same computer.
 - **Passwords:** Google and Outlook login happens in the browser, so those passwords never pass through the app. Passwords for other accounts are stored in the encrypted database.
 - **Backup:** encrypted with a recovery password that the app does not store. Account passwords and tokens are not included.
-- **PIN lock:** set it in **Pengaturan > Keamanan** (Settings > Security). The app asks for the PIN when it opens and after the computer has been left idle, while email is still received and sent. The PIN hides the screen from other people and does not replace your Windows password. Keep the recovery code somewhere other than this computer.
+- **PIN lock:** set it in **Settings > Security**. The app asks for the PIN when it opens and after the computer has been left idle, while email is still received and sent. The PIN hides the screen from other people and does not replace your Windows password. Keep the recovery code somewhere other than this computer.
 - **Connections:** use TLS, and invalid certificates are rejected. Unencrypted connections can only be chosen after a warning.
 - **Email content:** cleaned first, then shown in a separate area that cannot run scripts.
 - **No tracking:** the app does not send your data to its developer. It only connects to email servers, login services, and DNS for domain checks, and loads remote images if you allow them.
 
-Send campaigns only to people who agreed to receive them. The **Sumber izin** (Consent source) field is there to record where that consent came from.
+Send campaigns only to people who agreed to receive them. The **Consent source** field is there to record where that consent came from.
 
 ## Limitations
 
@@ -299,12 +296,12 @@ Send campaigns only to people who agreed to receive them. The **Sumber izin** (C
 | A campaign will not start because the inbox is not synced | Press `F5` on the Email screen, then try again once the account is connected |
 | Campaign email lands in spam | Complete SPF, DKIM, and DMARC for your domain, use smaller attachments, and lower the daily limit |
 | Forgotten PIN | Type the recovery code in the PIN field. The old PIN is removed, then set a new one |
-| The database cannot be opened | Click **Pulihkan dari backup…** on the same screen. The old file is not deleted |
-| The backup folder cannot be found | Reconnect the drive, or choose another folder in Pengaturan > Backup |
+| The database cannot be opened | Click **Restore from backup…** on the same screen. The old file is not deleted |
+| The backup folder cannot be found | Reconnect the drive, or choose another folder in Settings > Backup |
 | A folder just created in webmail is not visible | Press `F5` on the Email screen |
 | Notifications do not appear | Check Windows Settings > System > Notifications, and Do Not Disturb mode |
 | Old accounts appear after reinstalling | Uninstalling keeps your data. See [Update or uninstall](#update-or-uninstall) |
-| The window disappears after closing it | The app is still running near the clock. Right-click its icon and choose Keluar (Quit) to close it completely |
+| The window disappears after closing it | The app is still running near the clock. Right-click its icon and choose Exit to close it completely |
 | The app only shows a blank screen during development | Run `npm run dev`, not `tauri dev` |
 
 ## Running from source
@@ -322,7 +319,7 @@ Run these commands from PowerShell, not Git Bash. The first build takes a while 
 |---|---|
 | `npm install` | Installs the required tools |
 | `npm run dev` | Runs the app |
-| `npm test` | Runs the core tests |
+| `npm test` | Checks that every text is translated, then runs the core tests |
 | `npm run build` | Builds the installer in `target/release/bundle/nsis` |
 
 In short:
@@ -375,7 +372,7 @@ Run the mock mail server in one terminal, then the app in another:
 node crates/core/tests/common/mail-server.mjs --manual
 ```
 
-Add an account through **Email lain** (Other email) with these values:
+Add an account through **Other email** with these values:
 
 | Field | Value |
 |---|---|
@@ -398,6 +395,15 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 ```
 
+### Adding or changing text
+
+Indonesian is the source language, and the Indonesian text is also the key for its translation.
+
+- **Interface:** write `tr("Simpan")` or ``tr`${n} detik` ``, then add the English text to `ui/js/en.js`.
+- **Rust:** write `t!("Isi subjek email.")`, then add the English text to `crates/core/src/en.rs`.
+
+`npm test` fails if a translation is missing or no longer used.
+
 ## What's next
 
 - [ ] Testing with real Gmail, Outlook, and Yahoo accounts
@@ -413,6 +419,6 @@ These documents are in Indonesian.
 
 ## Support development
 
-If XTMail helps your work, you can support its development on Saweria. Donations are voluntary and do not unlock extra features. Feedback and bug reports help a lot too.
+If XTMail helps your work, you can support its development on Saweria. Donations are voluntary and do not unlock extra features. The button is also at the bottom of **Settings**. Feedback and bug reports help a lot too.
 
 [![Support me on Saweria](https://img.shields.io/badge/Support_me_on_Saweria-faae2b?style=for-the-badge)](https://saweria.co/XTrovert)

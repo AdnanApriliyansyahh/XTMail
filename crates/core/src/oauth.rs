@@ -18,9 +18,11 @@ use zeroize::Zeroizing;
 use crate::{
     Error, Result,
     accounts::{self, Login, Secret},
+    lang,
     net::{self, NetError, NetErrorKind, NetResult, Security, Server},
     service::Inner,
     store::now,
+    t,
 };
 
 /// Lama menunggu pengguna menyelesaikan login di browser.
@@ -318,7 +320,7 @@ pub(crate) async fn sign_in(
     let challenge = BASE64.encode(Sha256::digest(verifier.as_bytes()));
 
     let mut url = Url::parse(&provider.authorize_url)
-        .map_err(|_| Error::invalid("Alamat login penyedia tidak valid."))?;
+        .map_err(|_| Error::invalid(t!("Alamat login penyedia tidak valid.")))?;
     url.query_pairs_mut()
         .append_pair("client_id", &provider.client_id)
         .append_pair("response_type", "code")
@@ -343,7 +345,7 @@ pub(crate) async fn sign_in(
     open(url.as_str()).map_err(Error::Invalid)?;
 
     let code = tokio::time::timeout(LOGIN_TIMEOUT, wait_for_code(listener, state)).await.map_err(
-        |_| Error::invalid("Login di browser tidak selesai dalam 10 menit. Coba lagi."),
+        |_| Error::invalid(t!("Login di browser tidak selesai dalam 10 menit. Coba lagi.")),
     )??;
     let reply = request(
         provider,
@@ -365,17 +367,17 @@ pub(crate) async fn sign_in(
             .split(' ')
             .any(|s| s == "https://mail.google.com/")
     {
-        return Err(Error::invalid(
-            "Izin membaca dan mengirim email belum diberikan. Login lagi dan centang izin Gmail.",
-        ));
+        return Err(Error::invalid(t!(
+            "Izin membaca dan mengirim email belum diberikan. Login lagi dan centang izin Gmail."
+        )));
     }
     let identity = identity(kind, reply.id_token.as_deref().map(String::as_str))
-        .ok_or_else(|| Error::invalid("Penyedia tidak memberi tahu alamat email akun ini."))?;
+        .ok_or_else(|| Error::invalid(t!("Penyedia tidak memberi tahu alamat email akun ini.")))?;
     let tokens = Tokens {
         access: reply.access_token,
-        refresh: reply
-            .refresh_token
-            .ok_or_else(|| Error::invalid("Penyedia tidak memberi izin login jangka panjang."))?,
+        refresh: reply.refresh_token.ok_or_else(|| {
+            Error::invalid(t!("Penyedia tidak memberi izin login jangka panjang."))
+        })?,
         expires: now() + reply.expires_in.unwrap_or(3600),
     };
     Ok((identity, tokens))
@@ -424,12 +426,15 @@ async fn answer(mut stream: TcpStream, state: &str) -> Option<Result<Zeroizing<S
     }
     let outcome = read_code(&String::from_utf8_lossy(&request), state);
     let (status, text) = match &outcome {
-        None => ("404 Not Found", "Halaman ini tidak ada."),
-        Some(Ok(_)) => ("200 OK", "Login diterima. Tutup halaman ini dan kembali ke aplikasi."),
-        Some(Err(_)) => ("200 OK", "Login dibatalkan. Tutup halaman ini dan kembali ke aplikasi."),
+        None => ("404 Not Found", t!("Halaman ini tidak ada.")),
+        Some(Ok(_)) => ("200 OK", t!("Login diterima. Tutup halaman ini dan kembali ke aplikasi.")),
+        Some(Err(_)) => {
+            ("200 OK", t!("Login dibatalkan. Tutup halaman ini dan kembali ke aplikasi."))
+        }
     };
+    let (lang, title) = (lang::current().code(), t!("Login email"));
     let page = format!(
-        "<!doctype html><html lang=\"id\"><meta charset=\"utf-8\"><title>Login email</title><p>{text}</p></html>"
+        "<!doctype html><html lang=\"{lang}\"><meta charset=\"utf-8\"><title>{title}</title><p>{text}</p></html>"
     );
     let reply = format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\
@@ -452,12 +457,12 @@ fn read_code(request: &str, state: &str) -> Option<Result<Zeroizing<String>>> {
     }
     if let Some(error) = get("error") {
         return Some(Err(Error::invalid(match error.as_str() {
-            "access_denied" => "Login dibatalkan di browser.".to_owned(),
+            "access_denied" => t!("Login dibatalkan di browser.").to_owned(),
             _ => {
                 let detail = get("error_description").unwrap_or_default();
                 let detail: String =
                     detail.lines().next().unwrap_or_default().chars().take(200).collect();
-                format!("Penyedia menolak login. ({error} {detail})")
+                t!("Penyedia menolak login. ({error} {detail})", error, detail)
             }
         })));
     }

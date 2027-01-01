@@ -32,7 +32,8 @@ fn kept(server: &MailServer, path: &str) -> usize {
 async fn sync_until(app: &App, what: &str, mut check: impl FnMut() -> bool) {
     until(what, || {
         app.mail.sync_now();
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        // Permintaan berikutnya memulai putaran baru, jadi beri waktu sampai folder lain terbaca.
+        std::thread::sleep(std::time::Duration::from_millis(200));
         check().then_some(())
     })
     .await;
@@ -62,7 +63,7 @@ async fn other_folders_are_listed_searched_and_used_as_targets() {
         let ids = app.ids("f.role = 'inbox'");
         let moved = app.mail.move_to(&ids, Target::Folder(folder)).unwrap();
         until("sampai di server", || (kept(&server, path) == 2).then_some(())).await;
-        assert_eq!(kept(&server, "INBOX"), 0, "{kind}");
+        until("hilang dari inbox server", || (kept(&server, "INBOX") == 0).then_some(())).await;
         app.mail.restore(&moved).await.unwrap();
         until("kembali di server", || (kept(&server, "INBOX") == 1).then_some(())).await;
         app.until_count(WAITING, 0).await;

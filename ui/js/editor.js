@@ -1,15 +1,15 @@
 // Editor email berformat (TL-8). Isinya berada di iframe `sandbox` tanpa izin script dan
 // dikendalikan dari sini, jadi HTML dari email orang lain tidak pernah bisa berjalan.
 // HTML yang masuk selalu sudah dibersihkan di Rust.
-import { attempt, button, dialog, h, invoke } from "./dom.js";
+import { attempt, button, dialog, h, invoke, MAILVIEW } from "./dom.js";
+import { language, tr } from "./i18n.js";
 import { icon } from "./icons.js";
 
-const MAILVIEW = "http://mailview.localhost";
 // Ukuran 2 sama dengan ukuran bawaan surat (13px).
-const SIZES = [["1", "Kecil"], ["2", "Biasa"], ["4", "Besar"], ["6", "Judul"]];
+const SIZES = [["1", tr("Kecil")], ["2", tr("Biasa")], ["4", tr("Besar")], ["6", tr("Judul")]];
 
 export function createEditor({ html, images, changed, addImages, pasteImage }) {
-  const frame = h("iframe", { class: "paper", sandbox: "allow-same-origin", title: "Isi email", src: "/editor.html" });
+  const frame = h("iframe", { class: "paper", sandbox: "allow-same-origin", title: tr("Isi email"), src: "/editor.html" });
   const doc = () => frame.contentDocument;
   // Dokumen lepas: gambar di dalamnya tidak dimuat dan tidak ada yang berjalan. Pengurainya
   // milik iframe, karena CSP halaman ini membuang style di dalam HTML.
@@ -25,7 +25,7 @@ export function createEditor({ html, images, changed, addImages, pasteImage }) {
         if (image) img.setAttribute("src", `${MAILVIEW}/draft-image/${image.id}`); else img.removeAttribute("src");
       } else if (src) {
         img.dataset.remote = src;
-        img.title = "Gambar dari internet. Lihat di Pratinjau.";
+        img.title = tr("Gambar dari internet. Lihat di Pratinjau.");
         img.removeAttribute("src");
       } else img.remove();
     }
@@ -58,19 +58,19 @@ export function createEditor({ html, images, changed, addImages, pasteImage }) {
     const selection = doc().getSelection();
     const range = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
     const inside = selection.anchorNode?.parentElement?.closest("a")?.getAttribute("href");
-    const url = await dialog("Sisipkan link", (close) => {
+    const url = await dialog(tr("Sisipkan link"), (close) => {
       const input = h("input", { value: inside ?? "", class: "mono", placeholder: "https://contoh.com", autofocus: true, spellcheck: "false", autocomplete: "off" });
       const error = h("p", { class: "bad", role: "alert" });
       const save = () => {
         const text = input.value.trim();
         const full = /^(https?|mailto|tel):/i.test(text) ? text : /^[^\s@/]+@[^\s@/]+$/.test(text) ? `mailto:${text}` : `https://${text}`;
-        if (!text || !URL.canParse(full) || (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text) && full !== text)) { error.textContent = "Alamat link tidak valid."; return; }
+        if (!text || !URL.canParse(full) || (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text) && full !== text)) { error.textContent = tr("Alamat link tidak valid."); return; }
         close(full);
       };
       return h("form", { class: "account", onsubmit: (e) => { e.preventDefault(); save(); } },
-        h("label", { class: "field" }, h("span", {}, "Alamat"), input), error,
-        h("div", { class: "actions" }, inside && button("Hapus link", () => close("")), h("span", { class: "grow" }),
-          button("Batal", () => close(null)), h("button", { type: "submit", class: "primary" }, "Sisipkan")));
+        h("label", { class: "field" }, h("span", {}, tr("Alamat")), input), error,
+        h("div", { class: "actions" }, inside && button(tr("Hapus link"), () => close("")), h("span", { class: "grow" }),
+          button(tr("Batal"), () => close(null)), h("button", { type: "submit", class: "primary" }, tr("Sisipkan"))));
     });
     if (url === null || url === undefined) return focus();
     focus();
@@ -100,25 +100,25 @@ export function createEditor({ html, images, changed, addImages, pasteImage }) {
     return element;
   };
   const state = { "aria-pressed": "false" };
-  const size = h("select", { "aria-label": "Ukuran tulisan", title: "Ukuran tulisan", onchange: () => run("fontSize", size.value) }, SIZES.map(([value, text]) => h("option", { value }, text)));
+  const size = h("select", { "aria-label": tr("Ukuran tulisan"), title: tr("Ukuran tulisan"), onchange: () => run("fontSize", size.value) }, SIZES.map(([value, text]) => h("option", { value }, text)));
   size.value = "2";
-  const color = h("input", { type: "color", "aria-label": "Warna tulisan", title: "Warna tulisan", onchange: () => run("foreColor", color.value) });
+  const color = h("input", { type: "color", "aria-label": tr("Warna tulisan"), title: tr("Warna tulisan"), onchange: () => run("foreColor", color.value) });
   const gap = () => h("span", { class: "gap", "aria-hidden": "true" });
-  const toolbar = h("div", { class: "tools", role: "toolbar", "aria-label": "Format tulisan" },
+  const toolbar = h("div", { class: "tools", role: "toolbar", "aria-label": tr("Format tulisan") },
     size, color,
-    tool("bold", "Tebal (Ctrl+B)", "bold", state),
-    tool("italic", "Miring (Ctrl+I)", "italic", state),
-    tool("underline", "Garis bawah (Ctrl+U)", "underline", state),
-    tool("strike", "Coret", "strikeThrough", state), gap(),
-    tool("bullets", "Daftar berpoin", "insertUnorderedList", state),
-    tool("numbers", "Daftar bernomor", "insertOrderedList", state),
-    plain("quote", "Kutipan", () => (doc().getSelection().anchorNode?.parentElement?.closest("blockquote") ? run("outdent") : run("formatBlock", "blockquote"))), gap(),
-    tool("alignLeft", "Rata kiri", "justifyLeft", state),
-    tool("alignCenter", "Rata tengah", "justifyCenter", state),
-    tool("alignRight", "Rata kanan", "justifyRight", state), gap(),
-    plain("link", "Sisipkan link (Ctrl+K)", link),
-    addImages && plain("image", "Sisipkan gambar", () => images_(addImages)),
-    tool("clearFormat", "Hapus format", "removeFormat"));
+    tool("bold", tr("Tebal (Ctrl+B)"), "bold", state),
+    tool("italic", tr("Miring (Ctrl+I)"), "italic", state),
+    tool("underline", tr("Garis bawah (Ctrl+U)"), "underline", state),
+    tool("strike", tr("Coret"), "strikeThrough", state), gap(),
+    tool("bullets", tr("Daftar berpoin"), "insertUnorderedList", state),
+    tool("numbers", tr("Daftar bernomor"), "insertOrderedList", state),
+    plain("quote", tr("Kutipan"), () => (doc().getSelection().anchorNode?.parentElement?.closest("blockquote") ? run("outdent") : run("formatBlock", "blockquote"))), gap(),
+    tool("alignLeft", tr("Rata kiri"), "justifyLeft", state),
+    tool("alignCenter", tr("Rata tengah"), "justifyCenter", state),
+    tool("alignRight", tr("Rata kanan"), "justifyRight", state), gap(),
+    plain("link", tr("Sisipkan link (Ctrl+K)"), link),
+    addImages && plain("image", tr("Sisipkan gambar"), () => images_(addImages)),
+    tool("clearFormat", tr("Hapus format"), "removeFormat"));
   // Satu perhentian Tab untuk seluruh bilah, lalu panah untuk berpindah.
   const items = [...toolbar.querySelectorAll("button, select, input")];
   const stop = (at) => items.forEach((item, i) => { item.tabIndex = i === at ? 0 : -1; });
@@ -153,8 +153,9 @@ export function createEditor({ html, images, changed, addImages, pasteImage }) {
 
   const ready = new Promise((resolve) => frame.addEventListener("load", () => {
     const d = doc();
+    d.documentElement.lang = language;
     d.body.contentEditable = "true";
-    d.body.setAttribute("aria-label", "Isi email");
+    d.body.setAttribute("aria-label", tr("Isi email"));
     d.body.setAttribute("role", "textbox");
     d.body.setAttribute("aria-multiline", "true");
     d.body.append(...[...prepare(html).childNodes].map((n) => d.adoptNode(n)));

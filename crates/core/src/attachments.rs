@@ -10,6 +10,7 @@ use crate::{
     oauth, parse,
     service::Inner,
     sync::{self, LARGE_TIMEOUT},
+    t,
 };
 
 pub(crate) struct File {
@@ -60,10 +61,10 @@ pub(crate) async fn load(inner: &Inner, id: i64) -> Result<File> {
 }
 
 async fn download(inner: &Inner, at: &Location) -> Result<Vec<u8>> {
-    let gone = || Error::invalid("Lampiran sudah tidak ada di server.");
+    let gone = || Error::invalid(t!("Lampiran sudah tidak ada di server."));
     let uid = at
         .uid
-        .ok_or_else(|| Error::invalid("Email ini masih disinkronkan. Coba lagi sebentar."))?;
+        .ok_or_else(|| Error::invalid(t!("Email ini masih disinkronkan. Coba lagi sebentar.")))?;
     // Sambungan sendiri, supaya sinkronisasi tidak menunggu lampiran besar.
     let (_, mut session) =
         oauth::connect(inner, at.account, |login| async move { imap::login(&login).await }).await?;
@@ -115,7 +116,14 @@ pub(crate) async fn save(inner: &Inner, id: i64, path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Linux tidak punya penanda ini, dan file yang disimpan di sana tidak bisa langsung dijalankan.
+#[cfg(not(windows))]
+fn mark_from_internet(_: &Path) -> io::Result<()> {
+    Ok(())
+}
+
 /// Membuat Windows dan Office memperlakukan file ini sebagai file dari internet.
+#[cfg(windows)]
 fn mark_from_internet(path: &Path) -> io::Result<()> {
     let mut stream = path.as_os_str().to_owned();
     stream.push(":Zone.Identifier");

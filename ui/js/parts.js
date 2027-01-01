@@ -1,9 +1,10 @@
 // Bagian yang dipakai bersama oleh layar Kontak, Kampanye, dan Laporan.
 import { button, h } from "./dom.js";
+import { LOCALE, tr } from "./i18n.js";
 
-const number = new Intl.NumberFormat("id-ID");
-const share = new Intl.NumberFormat("id-ID", { style: "percent", maximumFractionDigits: 1 });
-const moment = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const number = new Intl.NumberFormat(LOCALE);
+const share = new Intl.NumberFormat(LOCALE, { style: "percent", maximumFractionDigits: 1 });
+const moment = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 // Windows sering hanya mengenal "GMT+7", padahal pengguna mengenal nama zonanya.
 const ZONES = { "-420": "WIB", "-480": "WITA", "-540": "WIT" };
 
@@ -29,12 +30,12 @@ export function pager({ page, total, pageSize, noun, go }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total ? page * pageSize + 1 : 0;
   return h("footer", { class: "pager" },
-    h("span", { role: "status" }, `Menampilkan ${num(from)}–${num(Math.min(total, (page + 1) * pageSize))} dari ${num(total)} ${noun}`),
+    h("span", { role: "status" }, tr`Menampilkan ${num(from)}–${num(Math.min(total, (page + 1) * pageSize))} dari ${num(total)} ${noun}`),
     h("span", { class: "grow" }),
     pages > 1 && [
-      button("Sebelumnya", () => go(page - 1), { disabled: page === 0 }),
-      h("span", {}, `Halaman ${num(page + 1)} dari ${num(pages)}`),
-      button("Berikutnya", () => go(page + 1), { disabled: page + 1 >= pages }),
+      button(tr("Sebelumnya"), () => go(page - 1), { disabled: page === 0 }),
+      h("span", {}, tr`Halaman ${num(page + 1)} dari ${num(pages)}`),
+      button(tr("Berikutnya"), () => go(page + 1), { disabled: page + 1 >= pages }),
     ]);
 }
 

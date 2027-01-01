@@ -9,6 +9,7 @@ use crate::{
     contacts::{self, Status},
     parse::Headers,
     store::now,
+    t,
 };
 
 /// Arti penolakan server penerima atau penyedia.
@@ -258,9 +259,9 @@ fn bounce(conn: &Connection, raw: &[u8], received: i64) -> Result<bool> {
         (from_reason, _) => from_reason,
     };
     let error: String = match (reason.is_empty(), status.is_empty()) {
-        (false, _) => format!("Dikembalikan server penerima: {reason}"),
-        (_, false) => format!("Dikembalikan server penerima ({status})."),
-        _ => "Dikembalikan server penerima.".to_owned(),
+        (false, _) => t!("Dikembalikan server penerima: {reason}", reason),
+        (_, false) => t!("Dikembalikan server penerima ({status}).", status),
+        _ => t!("Dikembalikan server penerima.").to_owned(),
     }
     .chars()
     .take(400)
@@ -273,7 +274,7 @@ fn bounce(conn: &Connection, raw: &[u8], received: i64) -> Result<bool> {
     match verdict {
         Verdict::Limit if again => {
             retry(conn, found.id, &error, 0)?;
-            let note = format!("Penyedia menolak karena batas kirim. {error}");
+            let note = t!("Penyedia menolak karena batas kirim. {error}", error);
             campaigns::pause(conn, found.campaign, Some(&note))?;
             Ok(true)
         }

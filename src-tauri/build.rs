@@ -110,6 +110,7 @@ fn main() {
         "lock_state",
         "lock_app",
         "unlock",
+        "touched",
         "set_pin",
         "set_pin_minutes",
         "remove_pin",

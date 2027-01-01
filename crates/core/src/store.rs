@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     Error, Result,
     parse::{Body, Headers},
+    t,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
@@ -200,13 +201,13 @@ fn target_folder(conn: &Connection, account: i64, target: Target) -> Result<i64>
                 )?;
                 Ok(conn.last_insert_rowid())
             }
-            (None, None) => Err(Error::invalid("Akun ini tidak punya folder tujuan tersebut.")),
+            (None, None) => Err(Error::invalid(t!("Akun ini tidak punya folder tujuan tersebut."))),
         },
         Target::Folder(id) => conn
             .prepare_cached("SELECT id FROM folders WHERE id = ?1 AND account_id = ?2")?
             .query_row([id, account], |r| r.get(0))
             .optional()?
-            .ok_or_else(|| Error::invalid("Folder tujuan itu bukan milik akun email ini.")),
+            .ok_or_else(|| Error::invalid(t!("Folder tujuan itu bukan milik akun email ini."))),
     }
 }
 
@@ -549,7 +550,7 @@ fn waiting_move(conn: &Connection, id: i64) -> Result<Option<(i64, i64, u32)>> {
 }
 
 fn still_syncing() -> Error {
-    Error::invalid("Email ini masih disinkronkan. Coba lagi sebentar.")
+    Error::invalid(t!("Email ini masih disinkronkan. Coba lagi sebentar."))
 }
 
 /// Email yang baru dipindah, dan folder asalnya untuk mengurungkan.

@@ -11,6 +11,7 @@ use rusqlite::{Connection, ErrorCode, OpenFlags, TransactionBehavior};
 use crate::{
     Error, Result,
     key::{DbKey, KeyStore},
+    t,
 };
 
 /// Tiap entri menaikkan versi skema satu angka. Hanya boleh ditambah di akhir;
@@ -132,7 +133,7 @@ impl Database {
 
     pub(crate) fn source(&self) -> Result<(PathBuf, DbKey)> {
         let (path, key) =
-            self.source.as_ref().ok_or_else(|| Error::invalid("Database sudah ditutup."))?;
+            self.source.as_ref().ok_or_else(|| Error::invalid(t!("Database sudah ditutup.")))?;
         Ok((path.clone(), DbKey::from_bytes(key.as_bytes())?))
     }
 

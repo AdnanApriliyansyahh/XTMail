@@ -8,6 +8,7 @@ use crate::{
     parse::clean_line,
     segments::{self, Segment},
     store::now,
+    t,
 };
 
 pub const PAGE_SIZE: u32 = 50;
@@ -39,8 +40,8 @@ impl Status {
 
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Active => "Aktif",
-            Self::Unsubscribed => "Berhenti langganan",
+            Self::Active => t!("Aktif"),
+            Self::Unsubscribed => t!("Berhenti langganan"),
             Self::Bounced => "Bounce",
         }
     }
@@ -137,8 +138,8 @@ pub(crate) fn valid_email(text: &str) -> Result<String> {
     match text.parse::<lettre::Address>() {
         // Tanpa titik di domain hampir selalu salah ketik, bukan alamat sungguhan.
         Ok(a) if a.domain().contains('.') => Ok(text),
-        _ if text.is_empty() => Err(Error::invalid("Alamat email kosong.")),
-        _ => Err(Error::invalid(format!("Alamat \"{text}\" tidak valid."))),
+        _ if text.is_empty() => Err(Error::invalid(t!("Alamat email kosong."))),
+        _ => Err(Error::invalid(t!("Alamat \"{text}\" tidak valid.", text))),
     }
 }
 
@@ -326,7 +327,7 @@ pub(crate) fn save(conn: &Connection, input: &ContactInput) -> Result<i64> {
         .query_row("SELECT id FROM contacts WHERE email = ?1", [&email], |r| r.get(0))
         .optional()?;
     if other.is_some() && other != input.id {
-        return Err(Error::invalid(format!("{email} sudah ada di kontak.")));
+        return Err(Error::invalid(t!("{email} sudah ada di kontak.", email)));
     }
     let tx = conn.unchecked_transaction()?;
     let id = match input.id {
@@ -445,12 +446,12 @@ pub(crate) fn bulk(conn: &Connection, ids: &[i64], change: &Bulk) -> Result<()> 
 pub(crate) fn save_list(conn: &Connection, id: Option<i64>, name: &str) -> Result<i64> {
     let name = clean_tag(name);
     if name.is_empty() {
-        return Err(Error::invalid("Isi nama daftar."));
+        return Err(Error::invalid(t!("Isi nama daftar.")));
     }
     let other: Option<i64> =
         conn.query_row("SELECT id FROM lists WHERE name = ?1", [&name], |r| r.get(0)).optional()?;
     if other.is_some() && other != id {
-        return Err(Error::invalid(format!("Daftar \"{name}\" sudah ada.")));
+        return Err(Error::invalid(t!("Daftar \"{name}\" sudah ada.", name)));
     }
     match id {
         Some(id) => {

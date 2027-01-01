@@ -2,16 +2,16 @@
 
 | | |
 |---|---|
-| Produk | Aplikasi email desktop Windows dengan blast email marketing |
+| Produk | Aplikasi email desktop untuk Windows dan Linux dengan blast email marketing |
 | Nama | XTMail |
 | Pengembang | XTrovert Dev |
-| Versi dokumen | 1.6, 28 Desember 2026 |
+| Versi dokumen | 1.8, 1 Januari 2027 |
 | Status | Draf untuk ditinjau |
 | Teknologi | Tauri 2, Rust, SQLite, HTML + Tailwind + JavaScript |
 
 ## 1. Ringkasan
 
-XTMail menyatukan beberapa akun email (Google, Outlook, Yahoo, dan server IMAP/SMTP sendiri) dalam satu aplikasi Windows. Dari akun yang sama, pengguna bisa mengelola daftar klien dan mengirim kampanye email. Daftar klien dan isi email disimpan di komputer pengguna, bukan di cloud.
+XTMail menyatukan beberapa akun email (Google, Outlook, Yahoo, dan server IMAP/SMTP sendiri) dalam satu aplikasi desktop. Dari akun yang sama, pengguna bisa mengelola daftar klien dan mengirim kampanye email. Daftar klien dan isi email disimpan di komputer pengguna, bukan di cloud.
 
 ### Masalah yang diselesaikan
 
@@ -30,7 +30,8 @@ XTMail menyatukan beberapa akun email (Google, Outlook, Yahoo, dan server IMAP/S
 
 1. Satu instalasi dipakai satu orang di satu komputer. Berbagi daftar klien antar komputer belum termasuk. (Dikonfirmasi 27 Desember 2026.)
 2. Aplikasi akan dirilis untuk umum. (Diputuskan 27 Desember 2026, sebelumnya hanya untuk pemakaian sendiri atau tim. Dampaknya ada di bagian 9, 10, dan 13. Bagian 7, 8, dan 12 sudah ditinjau ulang.)
-3. Bahasa antarmuka hanya Indonesia.
+3. Bahasa antarmuka Indonesia dan Inggris. (Diputuskan 1 Januari 2027, sebelumnya hanya Indonesia.) Data baru mengikuti bahasa sistem, dan bahasanya bisa diganti di Pengaturan. Kutipan balasan dan catatan kaki kampanye memakai bahasa yang sama.
+4. Aplikasi tersedia untuk Windows dan Linux. (Diputuskan 1 Januari 2027, sebelumnya hanya Windows.) Di Linux, sasarannya Ubuntu 22.04 ke atas, Debian 12 ke atas, dan distro setara, dalam bentuk `.deb` dan AppImage. Fitur dan format datanya sama, tetapi data tidak tersinkron antar komputer.
 
 Jika asumsi 1 atau 2 berubah, bagian 7, 8, dan 12 harus ditinjau ulang sebelum pengerjaan dilanjutkan.
 
@@ -49,7 +50,7 @@ Angka berikut adalah target usulan.
 
 ### Di luar cakupan
 
-- Aplikasi HP, macOS, dan Linux
+- Aplikasi HP dan macOS
 - Kalender, chat, dan panggilan
 - Mencari atau mengumpulkan alamat email dari internet
 - Menggilir akun untuk melewati batas kirim penyedia
@@ -82,7 +83,7 @@ Prioritas: **W** = wajib, **S** = sebaiknya ada, **O** = opsional.
 | AK-5 | Hapus akun beserta token dan email lokalnya, setelah konfirmasi. | W |
 | AK-6 | Jika login kedaluwarsa, tampilkan tanda pada akun dan tombol login ulang. | W |
 | AK-7 | Tanda tangan berbeda untuk tiap akun. | S |
-| AK-8 | Nama singkat tiap akun untuk panel kiri. Tidak pernah ikut terkirim. | S |
+| AK-8 | Nama singkat tiap akun untuk menu akun. Tidak pernah ikut terkirim. | S |
 
 #### Inbox
 
@@ -91,7 +92,7 @@ Prioritas: **W** = wajib, **S** = sebaiknya ada, **O** = opsional.
 | IN-1 | "Semua Inbox" menggabungkan semua akun, dengan titik warna penanda akun. | W |
 | IN-2 | Folder: Kotak Masuk, Terkirim, Draf, Berbintang, Spam, Sampah, dipetakan ke folder server. | W |
 | IN-3 | Sinkronisasi dua arah: status baca, bintang, pindah, dan hapus ikut berubah di server. | W |
-| IN-4 | Email baru masuk otomatis (IMAP IDLE, atau cek berkala jika tidak didukung) dengan notifikasi Windows. | W |
+| IN-4 | Email baru masuk otomatis (IMAP IDLE, atau cek berkala jika tidak didukung) dengan notifikasi sistem. | W |
 | IN-5 | Pencarian offline pada pengirim, subjek, dan isi. | W |
 | IN-6 | Filter Semua, Belum dibaca, dan Berlampiran. | W |
 | IN-7 | Percakapan dikelompokkan dari header `Message-ID`, `In-Reply-To`, dan `References`. | W |
@@ -206,27 +207,25 @@ Ini bagian paling berisiko, jadi perilakunya ditetapkan di sini.
 
 ## 6. Layar dan desain
 
-Desain Stitch yang sudah disetujui adalah acuan tampilan. Kodenya ada di proyek Stitch untuk aplikasi ini.
+Acuan tampilan adalah [docs/desain.md](docs/desain.md), yang dibuat dari desain Google Stitch milik proyek ini. Semua layar sudah punya desain.
 
-| Layar | Desain | Versi |
-|---|---|---|
-| Semua Inbox | Ada | 1 |
-| Tulis Email | Ada (jendela) | 1 |
-| Tambah Akun | Ada | 1 |
-| Pengaturan umum | **Belum** | 1 |
-| Kontak | Ada | 2 |
-| Impor kontak | **Belum** | 2 |
-| Daftar kampanye | **Belum** | 2 |
-| Kampanye: Penerima, Isi Email, Tinjau | **Belum** | 2 |
-| Kampanye: Pengiriman | Ada | 2 |
-| Progres kampanye | Ada | 2 |
-| Laporan | **Belum** | 3 |
+| Layar | Versi |
+|---|---|
+| Semua Inbox | 1 |
+| Tulis Email (jendela) | 1 |
+| Tambah Akun (jendela) | 1 |
+| Pengaturan | 1 |
+| Kontak dan impor kontak | 2 |
+| Daftar kampanye | 2 |
+| Kampanye: Penerima, Isi Email, Pengiriman, Tinjau | 2 |
+| Progres kampanye | 2 |
+| Laporan | 3 |
 
 ### Aturan desain
 
-- Token warna, font, jarak, dan radius mengikuti `tailwind.config.js` di proyek. Jangan membuat palet baru.
-- Font: Inter (antarmuka, cadangan Segoe UI), Reddit Mono (kode HTML dan alamat link). Semua dibundel, tanpa CDN.
-- Satu warna aksen hijau tua. Tanpa gradien, glassmorphism, atau ilustrasi hiasan.
+- Warna, font, dan radius hanya ditulis sebagai token di awal `ui/style.css`. Jangan membuat palet baru.
+- Font: Instrument Sans (antarmuka), Red Hat Text (judul), Red Hat Mono (alamat email, kode HTML, dan link), dengan cadangan Segoe UI. Semua dibundel, tanpa CDN.
+- Panel kaca di atas latar bercahaya lembut, dengan satu warna aksen jeruk. Gradien hanya untuk latar dan kartu utama. Tanpa ilustrasi hiasan.
 - Mode terang dan gelap wajib di semua layar.
 - Ukuran jendela minimum 1200 × 700, acuan 1440 × 900.
 - Semua layar punya kondisi kosong, memuat, gagal, dan offline.
@@ -257,7 +256,7 @@ Versi dan status pemeliharaannya perlu dicek saat mulai dipasang.
 | Membaca email | `mail-parser` |
 | OAuth | `reqwest`, dengan alur login ditulis sendiri mengikuti RFC 8252 dan PKCE |
 | Database | `rusqlite` dengan SQLCipher, pencarian memakai FTS5 |
-| Windows Credential Manager | `keyring` |
+| Penyimpanan kunci: Windows Credential Manager, dan Secret Service di Linux | `keyring-core` dengan penyimpanan tiap sistem |
 | Membersihkan HTML email | `ammonia` |
 | Baca dan tulis Excel | `calamine`, `rust_xlsxwriter` |
 
@@ -290,7 +289,7 @@ XTMail berjalan di laptop pengguna saja, tanpa hosting atau VPS. Akibatnya:
 
 | ID | Aturan |
 |---|---|
-| KM-1 | Database dienkripsi. Kuncinya disimpan di Windows Credential Manager. |
+| KM-1 | Database dienkripsi. Kuncinya disimpan di Windows Credential Manager, atau di GNOME Keyring/KWallet pada Linux. Tanpa penyimpanan kunci itu aplikasi tidak membuka data. |
 | KM-2 | Token OAuth dan kata sandi disimpan terenkripsi di database, karena ukuran token bisa melebihi batas Credential Manager. |
 | KM-3 | Isi email dibersihkan di Rust, lalu ditampilkan di iframe `sandbox` tanpa izin script. Tidak boleh lewat `innerHTML`. |
 | KM-4 | TLS wajib. Sertifikat tidak valid ditolak. "Tanpa enkripsi" hanya tersedia dengan peringatan jelas. |
@@ -329,10 +328,11 @@ Akun Gmail atau Outlook hanya untuk kampanye kecil. Volume besar memakai domain 
 | Akun atau domain diblokir | Batas harian, jeda, berhenti otomatis, dan pemeriksaan SPF/DKIM/DMARC |
 | Email terkirim ganda | Aturan antrean di bagian 5 |
 | Data klien hilang bersama laptop | Backup otomatis terenkripsi |
-| Data setelah backup terakhir hilang jika laptop rusak atau kunci di Credential Manager terhapus | Backup harian (BK-1). Email yang ada di server disinkronkan ulang setelah login |
+| Data setelah backup terakhir hilang jika laptop rusak atau kunci di penyimpanan kunci sistem terhapus | Backup harian (BK-1). Email yang ada di server disinkronkan ulang setelah login |
 | Verifikasi Google lama atau ditolak | Mulai dari IMAP/SMTP, dan ajukan verifikasi segera setelah login Google berfungsi |
 | Perilaku server IMAP berbeda-beda | Uji pada Gmail, Outlook, Yahoo, dan server cPanel sejak Versi 1 |
 | SQLCipher sulit dikompilasi di Windows | Uji kompilasi di minggu pertama |
+| Desktop Linux berbeda-beda: tidak semua punya tray, penyimpanan kunci, atau info waktu diam | Jendela diperkecil jika tidak ada tray, pesan jelas jika penyimpanan kunci tidak ada, dan kunci otomatis dihitung dari pemakaian aplikasi |
 | Bounce tidak masuk ke inbox pengirim pada SMTP khusus | Tambahkan pembacaan laporan bounce per layanan jika diperlukan |
 
 ## 11. Kriteria selesai
@@ -346,6 +346,7 @@ Akun Gmail atau Outlook hanya untuk kampanye kecil. Volume besar memakai domain 
 - [ ] Email uji berisi script tidak menjalankan apa pun.
 - [ ] File database tidak bisa dibuka tanpa kunci.
 - [ ] Installer berjalan di Windows 10 dan 11 yang bersih.
+- [ ] Paket `.deb` dan AppImage berjalan di Ubuntu 22.04, Ubuntu terbaru, dan Debian 12 yang bersih.
 
 ### Versi 2
 

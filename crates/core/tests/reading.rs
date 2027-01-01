@@ -67,8 +67,11 @@ async fn rich_mail_is_read_safely_and_files_load_on_demand() {
     let path = dir.path().join("a.pdf");
     app.mail.save_attachment(pdf, &path).await.unwrap();
     assert_eq!(std::fs::read(&path).unwrap(), b"%PDF-1.4 uji");
-    let zone = std::fs::read_to_string(dir.path().join("a.pdf:Zone.Identifier")).unwrap();
-    assert!(zone.contains("ZoneId=3"));
+    #[cfg(windows)]
+    {
+        let zone = std::fs::read_to_string(dir.path().join("a.pdf:Zone.Identifier")).unwrap();
+        assert!(zone.contains("ZoneId=3"));
+    }
 
     // Setelah diunduh sekali, tetap tersedia saat offline. Yang belum memberi alasan jelas.
     server.call("stop", json!({ "email": EMAIL }));

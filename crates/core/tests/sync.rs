@@ -171,6 +171,48 @@ async fn only_new_unread_inbox_mail_is_announced() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_failing_server_never_empties_the_local_copy() {
+    both_kinds(async |kind| {
+        let server = MailServer::start();
+        let app = App::start();
+        let account = server.account(EMAIL, kind);
+        for n in 1..=3 {
+            server.append(
+                EMAIL,
+                &email("k@x.id", &format!("Surat {n}"), &format!("{n}@x"), "", "Isi"),
+            );
+        }
+        app.add(account).await;
+        sync_until(&app, ALL, 3).await;
+        let ids = app.ids("1");
+        let state = async |expected: &str| {
+            until(&format!("{kind}: akun {expected}"), || {
+                app.mail.sync_now();
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                (app.mail.accounts().unwrap()[0].state == expected).then_some(())
+            })
+            .await;
+        };
+        for trouble in ["putus", "tolak"] {
+            state("ok").await;
+            server.call("trouble", json!({ "email": EMAIL, "kind": trouble }));
+            server.append(EMAIL, &email("k@x.id", trouble, &format!("{trouble}@x"), "", "Isi"));
+            state("offline").await;
+            assert_eq!(app.ids("m.subject LIKE 'Surat %'"), ids, "{kind}: {trouble}");
+            server.call("trouble", json!({ "email": EMAIL, "kind": null }));
+            sync_until(
+                &app,
+                &format!("SELECT count(*) FROM messages WHERE subject = '{trouble}'"),
+                1,
+            )
+            .await;
+        }
+        assert_eq!(app.ids("m.subject LIKE 'Surat %'"), ids, "{kind}: bukan unduhan ulang");
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn offline_changes_survive_restart() {
     let server = MailServer::start();
     let mut app = App::start();

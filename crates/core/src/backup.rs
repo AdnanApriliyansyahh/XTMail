@@ -21,6 +21,7 @@ use crate::{
     key::{DbKey, KeyStore, hex},
     pin, settings,
     store::now,
+    t,
 };
 
 pub const EXTENSION: &str = "xtbackup";
@@ -120,8 +121,9 @@ pub(crate) fn configure(
     let existing = load(conn)?;
     let mut saved = existing.unwrap_or_else(|| Saved { since: now(), ..Saved::default() });
     if let Some(folder) = folder {
-        let text =
-            folder.to_str().ok_or_else(|| Error::invalid("Nama folder ini tidak bisa dipakai."))?;
+        let text = folder
+            .to_str()
+            .ok_or_else(|| Error::invalid(t!("Nama folder ini tidak bisa dipakai.")))?;
         if saved.folder != text {
             // Backup di folder lama dibiarkan, dan tidak lagi dirapikan otomatis.
             saved.files.clear();
@@ -130,17 +132,18 @@ pub(crate) fn configure(
     }
     if let Some(password) = password {
         if password.chars().count() < MIN_PASSWORD {
-            return Err(Error::invalid(format!(
-                "Password pemulihan minimal {MIN_PASSWORD} karakter."
+            return Err(Error::invalid(t!(
+                "Password pemulihan minimal {MIN_PASSWORD} karakter.",
+                MIN_PASSWORD
             )));
         }
         saved.key = BackupKey::new(password)?.0;
     }
     if saved.folder.is_empty() {
-        return Err(Error::invalid("Pilih folder backup dulu."));
+        return Err(Error::invalid(t!("Pilih folder backup dulu.")));
     }
     if saved.key.is_empty() {
-        return Err(Error::invalid("Isi password pemulihan dulu."));
+        return Err(Error::invalid(t!("Isi password pemulihan dulu.")));
     }
     (saved.error, saved.tried_at) = (None, None);
     save(conn, &saved)
@@ -178,7 +181,7 @@ pub(crate) struct Job {
 impl Job {
     pub fn new(db: &Database) -> Result<Self> {
         let saved =
-            load(db.conn())?.ok_or_else(|| Error::invalid("Backup otomatis belum diatur."))?;
+            load(db.conn())?.ok_or_else(|| Error::invalid(t!("Backup otomatis belum diatur.")))?;
         let (source, source_key) = db.source()?;
         Ok(Self { source, source_key, folder: saved.folder.into(), key: BackupKey(saved.key) })
     }
@@ -186,9 +189,9 @@ impl Job {
     /// Mengembalikan file yang sudah jadi dan sudah diperiksa.
     pub fn run(&self) -> Result<PathBuf> {
         if !self.folder.is_dir() {
-            return Err(Error::invalid(
-                "Folder backup tidak ditemukan. Sambungkan lagi drive-nya atau pilih folder lain.",
-            ));
+            return Err(Error::invalid(t!(
+                "Folder backup tidak ditemukan. Sambungkan lagi drive-nya atau pilih folder lain."
+            )));
         }
         self.write().map_err(explain)
     }
@@ -222,19 +225,19 @@ impl Job {
 
 /// Penyebab kegagalan yang bisa diperbaiki pengguna.
 fn explain(error: Error) -> Error {
-    const FULL: &str = "Ruang di folder backup tidak cukup.";
-    const DENIED: &str = "Folder backup tidak bisa ditulisi.";
+    let full = t!("Ruang di folder backup tidak cukup.");
+    let denied = t!("Folder backup tidak bisa ditulisi.");
     let text = match &error {
         Error::Sqlite(e) => match e.sqlite_error_code() {
-            Some(ErrorCode::DiskFull) => FULL,
+            Some(ErrorCode::DiskFull) => full,
             Some(ErrorCode::CannotOpen | ErrorCode::ReadOnly | ErrorCode::SystemIoFailure) => {
-                DENIED
+                denied
             }
             _ => return error,
         },
-        Error::Io(e) if e.kind() == io::ErrorKind::StorageFull => FULL,
-        Error::Io(_) => DENIED,
-        Error::WrongKeyOrCorrupt => "File backup yang baru dibuat rusak, jadi tidak dipakai.",
+        Error::Io(e) if e.kind() == io::ErrorKind::StorageFull => full,
+        Error::Io(_) => denied,
+        Error::WrongKeyOrCorrupt => t!("File backup yang baru dibuat rusak, jadi tidak dipakai."),
         _ => return error,
     };
     Error::invalid(text)
@@ -295,7 +298,7 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 }
 
 fn attach(conn: &Connection, path: &Path, key: &str, name: &str) -> Result<()> {
-    let path = path.to_str().ok_or_else(|| Error::invalid("Lokasi file tidak bisa dibaca."))?;
+    let path = path.to_str().ok_or_else(|| Error::invalid(t!("Lokasi file tidak bisa dibaca.")))?;
     conn.execute(&format!("ATTACH DATABASE ?1 AS {name} KEY ?2"), [path, key])
         .map_err(|_| Error::WrongKeyOrCorrupt)?;
     Ok(())
@@ -368,7 +371,7 @@ impl Opened {
 }
 
 fn not_ours() -> Error {
-    Error::invalid("File ini bukan backup XTMail.")
+    Error::invalid(t!("File ini bukan backup XTMail."))
 }
 
 /// Membaca seluruh file, jadi kerusakan ketahuan sebelum ada data yang diganti.
@@ -411,13 +414,13 @@ pub fn open(path: &Path, password: &str) -> Result<Opened> {
     match read {
         Ok(()) => {}
         Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Err(not_ours()),
-        Err(_) => return Err(Error::invalid("File backup tidak bisa dibaca.")),
+        Err(_) => return Err(Error::invalid(t!("File backup tidak bisa dibaca."))),
     }
     let key = BackupKey::derive(password, &salt)?;
     let (version, info) = inspect(path, &key).map_err(|e| match e {
-        Error::WrongKeyOrCorrupt | Error::Sqlite(_) => Error::invalid(
-            "Password pemulihan salah, atau file ini rusak atau bukan backup XTMail.",
-        ),
+        Error::WrongKeyOrCorrupt | Error::Sqlite(_) => Error::invalid(t!(
+            "Password pemulihan salah, atau file ini rusak atau bukan backup XTMail."
+        )),
         e => e,
     })?;
     Ok(Opened { path: path.to_owned(), key, version, info })
@@ -482,28 +485,30 @@ fn make_safe(conn: &Connection, at: i64) -> Result<()> {
     tx.execute(
         "UPDATE outbox SET status = 'uncertain', error = ?1
          WHERE kind = 'mail' AND status IN ('queued', 'sending')",
-        [format!(
+        [t!(
             "Dipulihkan dari backup {when}. Email ini mungkin sudah terkirim. Periksa folder \
-             Terkirim sebelum mengirim ulang."
+             Terkirim sebelum mengirim ulang.",
+            when
         )],
     )?;
     tx.execute(
         "UPDATE campaign_recipients SET status = 'uncertain', error = ?1 WHERE status = 'sending'",
-        [format!("Dipulihkan dari backup {when} saat email ini sedang dikirim.")],
+        [t!("Dipulihkan dari backup {when} saat email ini sedang dikirim.", when)],
     )?;
     tx.execute(
         "UPDATE campaigns SET status = 'paused', next_at = NULL, note = ?1
          WHERE status IN ('scheduled', 'running', 'paused')",
-        [format!(
+        [t!(
             "Dipulihkan dari backup {when}. Email kampanye yang terkirim setelah itu tidak \
              tercatat, jadi sebagian penerima bisa menerima dua kali. Periksa folder Terkirim \
-             sebelum melanjutkan."
+             sebelum melanjutkan.",
+            when
         )],
     )?;
     tx.execute(
         "UPDATE accounts SET state = 'auth', last_sync = NULL,
-             last_error = 'Dipulihkan dari backup. Masuk lagi untuk melanjutkan.'",
-        [],
+             last_error = ?1",
+        [t!("Dipulihkan dari backup. Masuk lagi untuk melanjutkan.")],
     )?;
     Ok(tx.commit()?)
 }

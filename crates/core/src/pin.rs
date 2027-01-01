@@ -5,7 +5,7 @@ use openssl::{hash::MessageDigest, memcmp, pkcs5::pbkdf2_hmac};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Result, settings, store::now};
+use crate::{Error, Result, settings, store::now, t};
 
 /// Tidak ikut dicadangkan, supaya backup selalu bisa dipulihkan dengan passwordnya sendiri.
 pub(crate) const KEY: &str = "pin";
@@ -72,7 +72,7 @@ fn load(conn: &Connection) -> Result<Option<Saved>> {
         // Data yang rusak tidak boleh diam-diam membuka kuncinya.
         Some(text) => serde_json::from_str(&text)
             .map(Some)
-            .map_err(|_| Error::invalid("Pengaturan PIN rusak dan tidak bisa dibaca.")),
+            .map_err(|_| Error::invalid(t!("Pengaturan PIN rusak dan tidak bisa dibaca."))),
     }
 }
 
@@ -114,7 +114,7 @@ fn plain(code: &str) -> String {
 /// Memasang PIN dan mengembalikan kode pemulihan, yang hanya ditampilkan sekali.
 pub(crate) fn set(conn: &Connection, current: Option<&str>, pin: &str) -> Result<String> {
     if !(4..=12).contains(&pin.len()) || !pin.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(Error::invalid("PIN harus 4 sampai 12 angka."));
+        return Err(Error::invalid(t!("PIN harus 4 sampai 12 angka.")));
     }
     let minutes = match load(conn)? {
         Some(saved) => {
@@ -143,7 +143,7 @@ fn check_pin(conn: &Connection, pin: Option<&str>) -> Result<()> {
 
 pub(crate) fn set_minutes(conn: &Connection, minutes: u32) -> Result<()> {
     if !MINUTES.contains(&minutes) {
-        return Err(Error::invalid("Waktu kunci otomatis tidak sah."));
+        return Err(Error::invalid(t!("Waktu kunci otomatis tidak sah.")));
     }
     let mut saved = load(conn)?.ok_or(Error::NotFound)?;
     saved.minutes = minutes;
@@ -174,10 +174,10 @@ pub(crate) fn unlock(conn: &Connection, text: &str) -> Result<Unlocked> {
     }
     if left > 0 {
         let when = match left {
-            0..=90 => format!("{left} detik"),
-            _ => format!("{} menit", (left + 59) / 60),
+            0..=90 => t!("{left} detik", left),
+            _ => t!("{minutes} menit", minutes = (left + 59) / 60),
         };
-        return Err(Error::invalid(format!("Terlalu banyak percobaan. Coba lagi dalam {when}.")));
+        return Err(Error::invalid(t!("Terlalu banyak percobaan. Coba lagi dalam {when}.", when)));
     }
     let text = text.trim();
     // Kode pemulihan selalu lebih panjang daripada PIN, jadi cukup satu yang dihitung.
@@ -201,8 +201,8 @@ pub(crate) fn unlock(conn: &Connection, text: &str) -> Result<Unlocked> {
             saved.until = now() + wait;
             store(conn, &saved)?;
             return Err(Error::invalid(match FREE_TRIES.saturating_sub(saved.failed) {
-                0 => "PIN salah. Tunggu sebentar sebelum mencoba lagi.".to_owned(),
-                left => format!("PIN salah. Sisa {left} percobaan."),
+                0 => t!("PIN salah. Tunggu sebentar sebelum mencoba lagi.").to_owned(),
+                left => t!("PIN salah. Sisa {left} percobaan.", left),
             }));
         }
     }

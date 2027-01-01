@@ -3,8 +3,8 @@
 use std::{path::PathBuf, sync::atomic::Ordering};
 
 use mail_core::{
-    AddressReport, CannedReply, DomainCheck, Duplicate, Moved, PinStatus, SaveOutcome, Segment,
-    Target, Unlocked,
+    AddressReport, CannedReply, DomainCheck, Duplicate, Language, Moved, PinStatus, SaveOutcome,
+    Segment, Target, Unlocked,
     accounts::{self, Account, AccountInput, ConnectionReport, Suggestion},
     backup::{self, BackupInfo, BackupStatus},
     campaigns::{
@@ -16,9 +16,11 @@ use mail_core::{
         Status,
     },
     import::{ImportOptions, ImportPlan, SheetInfo},
+    lang,
     oauth::Kind,
     outbox::{self, Compose, Converted, Draft, DraftCheck, DraftImage, DraftInput, Format},
     settings::Settings,
+    t,
     view::{Counts, ListQuery, MessageDetail, MessageHead, ThreadRow},
 };
 use tauri::{AppHandle, Manager, State, Url, WebviewWindow};
@@ -34,9 +36,15 @@ fn text(error: impl std::fmt::Display) -> String {
 }
 
 #[tauri::command(async)]
-pub fn open_database(app: AppHandle, state: App) -> Reply<()> {
+pub fn open_database(app: AppHandle, state: App, language: Language) -> Reply<Language> {
+    // Bahasa di database belum bisa dibaca, jadi pesan kesalahannya mengikuti tampilan.
+    if state.behind_lock().is_err() {
+        lang::set(language);
+    }
     // Saat mulai tersembunyi, masalah tetap harus terlihat.
-    state.open(&app).map(drop).inspect_err(|_| desktop::show(&app))
+    let opened = state.open(&app).map(drop).inspect_err(|_| desktop::show(&app));
+    desktop::name_tray(&app);
+    opened.map(|()| lang::current())
 }
 
 #[tauri::command(async)]
@@ -80,7 +88,8 @@ pub async fn browser_login(
     kind: Kind,
     id: Option<i64>,
 ) -> Reply<SaveOutcome> {
-    let open = |url: &str| opener::open(url).map_err(|_| "Browser tidak bisa dibuka.".to_owned());
+    let open =
+        |url: &str| opener::open(url).map_err(|_| t!("Browser tidak bisa dibuka.").to_owned());
     let outcome = state.mail()?.browser_login(kind, id, open).await.map_err(text);
     // Pengguna sedang berada di browser saat login selesai.
     let _ = window.set_focus();
@@ -252,7 +261,7 @@ pub async fn insert_images(
     let mail = state.mail()?;
     let files = pick(move || {
         let dialog = window.dialog().file().set_parent(&window);
-        let dialog = dialog.add_filter("Gambar", &["png", "jpg", "jpeg", "gif", "webp"]);
+        let dialog = dialog.add_filter(t!("Gambar"), &["png", "jpg", "jpeg", "gif", "webp"]);
         dialog.blocking_pick_files().unwrap_or_default()
     });
     files.await?.iter().map(|path| mail.attach_image_file(draft, path).map_err(text)).collect()
@@ -261,7 +270,7 @@ pub async fn insert_images(
 /// Isi gambar dikirim mentah, karena sebagai JSON ukurannya berlipat.
 #[tauri::command(async)]
 pub fn paste_image(state: App, request: tauri::ipc::Request) -> Reply<DraftImage> {
-    let invalid = || "Gambar yang ditempel tidak bisa dibaca.".to_owned();
+    let invalid = || t!("Gambar yang ditempel tidak bisa dibaca.").to_owned();
     let tauri::ipc::InvokeBody::Raw(content) = request.body() else { return Err(invalid()) };
     let draft = request.headers().get("draft").and_then(|v| v.to_str().ok()?.parse().ok());
     state.mail()?.attach_image(draft.ok_or_else(invalid)?, content).map_err(text)
@@ -286,10 +295,10 @@ pub fn undo_send(state: App, id: i64) -> Reply<()> {
 #[tauri::command(async)]
 pub fn open_link(url: Url) -> Reply<()> {
     if !matches!(url.scheme(), "http" | "https" | "tel") {
-        return Err("Jenis link ini tidak bisa dibuka.".into());
+        return Err(t!("Jenis link ini tidak bisa dibuka.").into());
     }
     opener::open(url.as_str())
-        .map_err(|_| "Aplikasi untuk membuka link ini tidak ditemukan.".into())
+        .map_err(|_| t!("Aplikasi untuk membuka link ini tidak ditemukan.").into())
 }
 
 async fn save_table(window: WebviewWindow, name: &'static str) -> Reply<Option<PathBuf>> {
@@ -375,6 +384,13 @@ pub fn unlock(state: App, pin: &str) -> Reply<Unlocked> {
 }
 
 /// Mengembalikan kode pemulihan, yang hanya ditampilkan sekali.
+/// Dipanggil tampilan selagi dipakai, untuk kunci otomatis di sistem yang tidak memberi tahu
+/// kapan komputer terakhir disentuh.
+#[tauri::command]
+pub fn touched(state: App) {
+    *lock(&state.touched) = std::time::Instant::now();
+}
+
 #[tauri::command(async)]
 pub fn set_pin(state: App, current: Option<&str>, pin: &str) -> Reply<String> {
     state.mail()?.set_pin(current, pin).map_err(text)
@@ -466,7 +482,7 @@ pub async fn open_import(window: WebviewWindow, state: App<'_>) -> Reply<Option<
     let mail = state.mail()?;
     let files = pick(move || {
         let dialog = window.dialog().file().set_parent(&window);
-        let dialog = dialog.add_filter("Excel atau CSV", &["xlsx", "xls", "csv"]);
+        let dialog = dialog.add_filter(t!("Excel atau CSV"), &["xlsx", "xls", "csv"]);
         dialog.blocking_pick_file().into_iter().collect()
     });
     let Some(path) = files.await?.pop() else { return Ok(None) };
@@ -497,7 +513,7 @@ pub async fn export_contacts(
     query: ContactQuery,
 ) -> Reply<bool> {
     let mail = state.mail()?;
-    let Some(path) = save_table(window, "Kontak.xlsx").await? else { return Ok(false) };
+    let Some(path) = save_table(window, t!("Kontak.xlsx")).await? else { return Ok(false) };
     mail.export_contacts(&query, &path).map_err(text)?;
     Ok(true)
 }
@@ -579,7 +595,9 @@ pub async fn export_recipients(
     campaign: i64,
 ) -> Reply<bool> {
     let mail = state.mail()?;
-    let Some(path) = save_table(window, "Penerima kampanye.xlsx").await? else { return Ok(false) };
+    let Some(path) = save_table(window, t!("Penerima kampanye.xlsx")).await? else {
+        return Ok(false);
+    };
     mail.export_recipients(campaign, &path).map_err(text)?;
     Ok(true)
 }
@@ -641,7 +659,9 @@ pub async fn export_report(
     since: Option<i64>,
 ) -> Reply<bool> {
     let mail = state.mail()?;
-    let Some(path) = save_table(window, "Laporan kampanye.xlsx").await? else { return Ok(false) };
+    let Some(path) = save_table(window, t!("Laporan kampanye.xlsx")).await? else {
+        return Ok(false);
+    };
     mail.export_report(since, &path).map_err(text)?;
     Ok(true)
 }
@@ -692,7 +712,7 @@ pub async fn turn_off_backup(state: App<'_>) -> Reply<()> {
 pub async fn pick_backup_file(window: WebviewWindow, state: App<'_>) -> Reply<Option<String>> {
     let files = pick(move || {
         let dialog = window.dialog().file().set_parent(&window);
-        let dialog = dialog.add_filter("Backup XTMail", &[backup::EXTENSION]);
+        let dialog = dialog.add_filter(t!("Backup XTMail"), &[backup::EXTENSION]);
         dialog.blocking_pick_file().into_iter().collect()
     });
     let Some(path) = files.await?.pop() else { return Ok(None) };
@@ -706,7 +726,7 @@ pub async fn pick_backup_file(window: WebviewWindow, state: App<'_>) -> Reply<Op
 #[tauri::command]
 pub async fn check_backup(state: App<'_>, password: String) -> Reply<BackupInfo> {
     state.check_unlocked()?;
-    let path = lock(&state.backup_file).clone().ok_or("Pilih file backup dulu.")?;
+    let path = lock(&state.backup_file).clone().ok_or(t!("Pilih file backup dulu."))?;
     let task = move || backup::open(&path, &password);
     let opened = tauri::async_runtime::spawn_blocking(task).await.map_err(text)?.map_err(text)?;
     let info = opened.info().clone();
@@ -716,7 +736,7 @@ pub async fn check_backup(state: App<'_>, password: String) -> Reply<BackupInfo>
 
 #[tauri::command]
 pub async fn restore_backup(app: AppHandle, state: App<'_>) -> Reply<()> {
-    let opened = lock(&state.backup).take().ok_or("Periksa file backup dulu.")?;
+    let opened = lock(&state.backup).take().ok_or(t!("Periksa file backup dulu."))?;
     let task = move || app.state::<AppState>().restore(&app, &opened);
     tauri::async_runtime::spawn_blocking(task).await.map_err(text)?
 }
@@ -742,6 +762,7 @@ pub fn settings(app: AppHandle, state: App) -> Reply<AllSettings> {
 pub fn save_settings(app: AppHandle, state: App, settings: Settings) -> Reply<()> {
     state.mail()?.save_settings(&settings).map_err(text)?;
     desktop::apply_theme(&app, settings.theme);
+    desktop::name_tray(&app);
     Ok(())
 }
 
@@ -752,7 +773,13 @@ pub fn set_autostart(app: AppHandle, enabled: bool) -> Reply<()> {
 
 #[tauri::command(async)]
 pub fn test_notification(app: AppHandle) -> Reply<()> {
-    desktop::toast(&app, "Contoh notifikasi", "Email baru akan muncul seperti ini.", "", None)
+    desktop::toast(
+        &app,
+        t!("Contoh notifikasi"),
+        t!("Email baru akan muncul seperti ini."),
+        "",
+        None,
+    )
 }
 
 /// Untuk pertanyaan yang muncul selagi jendela tersembunyi di tray.

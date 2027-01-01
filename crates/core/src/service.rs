@@ -10,7 +10,7 @@ use std::{
 use tokio::{sync::Notify, task::AbortHandle};
 
 use crate::{
-    Database, DomainCheck, Error, Result,
+    Database, DomainCheck, Error, Language, Result,
     accounts::{self, Account, AccountInput, ConnectionReport, Login, Prepared, Secret},
     address::{self, AddressReport},
     attachments,
@@ -38,6 +38,7 @@ use crate::{
     settings::{self, Settings},
     store::{self, Flag, Moved, Restored, Target},
     sync::{self, Control},
+    t,
     view::{self, Counts, ListQuery, MessageDetail, MessageHead, ThreadRow},
 };
 
@@ -128,10 +129,9 @@ impl Inner {
     }
 
     pub(crate) fn provider(&self, kind: Kind) -> Result<&Provider> {
-        self.providers
-            .iter()
-            .find(|p| p.kind == kind)
-            .ok_or_else(|| Error::invalid("Login lewat browser belum disiapkan pada aplikasi ini."))
+        self.providers.iter().find(|p| p.kind == kind).ok_or_else(|| {
+            Error::invalid(t!("Login lewat browser belum disiapkan pada aplikasi ini."))
+        })
     }
 
     fn busy(&self) -> HashSet<i64> {
@@ -304,6 +304,11 @@ impl Mail {
         settings::set(self.0.db().conn(), settings)
     }
 
+    /// Bahasa aplikasi. `windows` hanya dipakai untuk data yang masih baru.
+    pub fn settle_language(&self, windows: Language) -> Result<Language> {
+        settings::settle_language(self.0.db().conn(), windows)
+    }
+
     /// `true` hanya sekali seumur data ini, untuk petunjuk yang tidak perlu diulang.
     pub fn first_time(&self, name: &str) -> Result<bool> {
         settings::first_time(self.0.db().conn(), name)
@@ -364,13 +369,14 @@ impl Mail {
         let (identity, tokens) = tokio::select! {
             result = oauth::sign_in(provider, expected.as_deref(), open) => result?,
             () = self.0.login_cancel.notified() => {
-                return Err(Error::invalid("Login dibatalkan."));
+                return Err(Error::invalid(t!("Login dibatalkan.")));
             }
         };
         if let Some(expected) = expected.filter(|e| !e.eq_ignore_ascii_case(&identity.email)) {
-            return Err(Error::invalid(format!(
-                "Anda login sebagai {}, padahal akun ini {expected}. Login lagi dengan akun yang sama.",
-                identity.email
+            return Err(Error::invalid(t!(
+                "Anda login sebagai {email}, padahal akun ini {expected}. Login lagi dengan akun yang sama.",
+                expected,
+                email = identity.email
             )));
         }
         let saved = accounts::find(self.0.db().conn(), &identity.email)?;
@@ -428,7 +434,13 @@ impl Mail {
     pub fn delete_account(&self, id: i64) -> Result<()> {
         campaigns::check_account_free(self.0.db().conn(), id)?;
         self.stop_worker(id);
-        accounts::delete(self.0.db().conn(), id)?;
+        {
+            let db = self.0.db();
+            let tx = db.conn().unchecked_transaction()?;
+            campaigns::release_drafts(&tx, id)?;
+            accounts::delete(&tx, id)?;
+            tx.commit()?;
+        }
         self.0.emit(Event::Accounts);
         self.0.emit(Event::Mail);
         Ok(())
@@ -478,10 +490,10 @@ impl Mail {
                 return Ok(());
             }
             if left.is_empty() || start.elapsed() > RESTORE_TIMEOUT {
-                return Err(Error::invalid(
+                return Err(Error::invalid(t!(
                     "Sebagian email belum bisa dikembalikan. Buka folder tujuannya, lalu \
-                     pulihkan dari sana.",
-                ));
+                     pulihkan dari sana."
+                )));
             }
             tokio::time::sleep(Duration::from_millis(150)).await;
         }

@@ -14,8 +14,12 @@ use std::{
 
 use ammonia::{Builder, UrlRelative};
 
-/// Alamat halaman isi email. Di Windows, WebView2 membuka skema `mailview` lewat http.
-pub const ORIGIN: &str = "http://mailview.localhost";
+use crate::{lang, t};
+
+/// Alamat halaman isi email. Di Windows, WebView2 membuka skema `mailview` lewat http. Nilai ini
+/// juga ada di `ui/js/dom.js`.
+pub const ORIGIN: &str =
+    if cfg!(windows) { "http://mailview.localhost" } else { "mailview://localhost" };
 
 pub struct Document {
     pub html: String,
@@ -225,13 +229,13 @@ pub(crate) fn removed(source: &str) -> Vec<&'static str> {
     });
     [
         (tag(&["script"]) || handler, "script"),
-        (tag(&["form", "input", "button", "select", "textarea"]), "formulir"),
+        (tag(&["form", "input", "button", "select", "textarea"]), t!("formulir")),
         (
             tag(&["iframe", "object", "embed", "video", "audio", "svg"]),
-            "video, SVG, atau halaman yang disematkan",
+            t!("video, SVG, atau halaman yang disematkan"),
         ),
-        (tag(&["link"]), "file CSS dari luar"),
-        (lower.contains("src=\"data:") || lower.contains("src='data:"), "gambar data:"),
+        (tag(&["link"]), t!("file CSS dari luar")),
+        (lower.contains("src=\"data:") || lower.contains("src='data:"), t!("gambar data:")),
     ]
     .into_iter()
     .filter_map(|(found, name)| found.then_some(name))
@@ -268,8 +272,9 @@ pub(crate) fn page(body: &str, rich: bool) -> String {
         true => " style=\"font-family:Arial,sans-serif;font-size:13px;line-height:1.5\"",
         false => "",
     };
+    let lang = lang::current().code();
     format!(
-        "<!doctype html>\n<html lang=\"id\">\n<head>\n<meta charset=\"utf-8\">\n\
+        "<!doctype html>\n<html lang=\"{lang}\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width\">\n</head>\n\
          <body{style}>\n{body}\n</body>\n</html>\n"
     )
@@ -390,12 +395,14 @@ fn linked(text: &str) -> String {
 
 pub(crate) fn document(body: &str, plain: bool, allow_remote: bool) -> Document {
     // Email HTML dirancang untuk latar putih. Teks biasa boleh mengikuti mode gelap.
-    let scheme = if plain { "light dark" } else { "light" };
+    // Latarnya tembus pandang supaya menyatu dengan panel yang menampilkannya.
+    let (scheme, paper) = if plain { ("light dark", "transparent") } else { ("light", "Canvas") };
+    let (lang, title) = (lang::current().code(), t!("Isi email"));
     Document {
         html: format!(
-            "<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\"><title>Isi email</title>\
+            "<!doctype html><html lang=\"{lang}\"><head><meta charset=\"utf-8\"><title>{title}</title>\
              <base target=\"_blank\"><style>\
-             :root{{color-scheme:{scheme};background:Canvas;color:CanvasText}}\
+             :root{{color-scheme:{scheme};background:{paper};color:CanvasText}}\
              body{{margin:16px;font:15px/1.55 system-ui,sans-serif;overflow-wrap:anywhere}}\
              img{{max-width:100%;height:auto}}\
              .teks{{white-space:pre-wrap}}\
@@ -448,7 +455,7 @@ mod tests {
         let html = "<img src=\"https://x.id/lacak.gif\"><img src=\"CID:Logo%40x\">";
         let out = cleaned(html);
         assert!(out.blocked && !out.html.contains("lacak"));
-        assert!(out.html.contains("http://mailview.localhost/image/7"));
+        assert!(out.html.contains(&format!("{ORIGIN}/image/7")));
         let out = clean(html, HashMap::new(), true);
         assert!(!out.blocked && out.html.contains("https://x.id/lacak.gif"));
         assert!(!document("", false, false).csp.contains("https:"));

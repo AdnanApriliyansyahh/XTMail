@@ -2,38 +2,26 @@
 
 **Bahasa Indonesia** | [English](README.en.md)
 
-Aplikasi email desktop untuk Windows yang menyatukan beberapa akun email, daftar kontak, dan kampanye email marketing di satu tempat. Semuanya berjalan di komputer Anda sendiri, tanpa hosting, VPS, atau langganan cloud.
+Aplikasi email desktop untuk Windows yang menyatukan semua akun email, daftar kontak, dan kampanye email marketing di satu tempat. Semuanya berjalan di komputer Anda sendiri, tanpa hosting, VPS, atau langganan cloud.
 
-XTMail dibuat untuk staf marketing dan sales, misalnya di hotel, yang setiap hari membalas klien dari banyak akun, mengelola daftar klien, dan mengirim penawaran.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gambar/email-gelap.png">
+  <img alt="Kotak Masuk XTMail dengan tiga akun dalam satu daftar" src="docs/gambar/email.png">
+</picture>
 
-Dikembangkan oleh **XTrovert Dev**.
-
-**[Unduh installer XTMail 0.1.0 untuk Windows](https://github.com/AdnanApriliyansyahh/XTMail/releases/download/v0.1.0/XTMail_0.1.0_x64-setup.exe)** (7,4 MB), lalu ikuti [Mulai memakai](#mulai-memakai).
+**[Unduh XTMail 0.2.0 untuk Windows](https://github.com/AdnanApriliyansyahh/XTMail/releases/download/v0.2.0/XTMail_0.2.0_x64-setup.exe)** (7,3 MB), lalu ikuti [Mulai memakai](#mulai-memakai).
 
 [![Dukung di Saweria](https://img.shields.io/badge/Dukung_di_Saweria-faae2b?style=for-the-badge)](https://saweria.co/XTrovert)
 
-> **Status:** versi 0.1.0, masih dalam pengembangan. Fitur di bawah sudah berfungsi dan diuji dengan server email tiruan. Login Google dan Outlook serta pengiriman kampanye belum diuji dengan penyedia aslinya.
+XTMail dibuat oleh **XTrovert Dev** untuk staf marketing dan sales, misalnya di hotel, yang setiap hari membalas klien dari banyak akun, mengelola daftar klien, dan mengirim penawaran. Aplikasinya gratis dan tersedia dalam bahasa Indonesia dan Inggris, mengikuti bahasa Windows Anda. Bahasanya bisa diganti di **Pengaturan > Tampilan**.
 
-![Kotak Masuk XTMail](docs/gambar/email.png)
+> **Status:** versi 0.2.0, masih dalam pengembangan. Fitur di bawah sudah berfungsi dan diuji dengan server email tiruan. Login Google dan Outlook serta pengiriman kampanye belum diuji dengan penyedia aslinya.
 
 ## Daftar isi
 
-- [Masalah yang diselesaikan](#masalah-yang-diselesaikan)
-- [Keunggulan](#keunggulan)
-- [Tampilan](#tampilan)
-- [Fitur](#fitur)
-- [Mulai memakai](#mulai-memakai)
-- [Cara kerja pengiriman kampanye](#cara-kerja-pengiriman-kampanye)
-- [Pintasan keyboard](#pintasan-keyboard)
-- [Keamanan dan privasi](#keamanan-dan-privasi)
-- [Batasan](#batasan)
-- [Pemecahan masalah](#pemecahan-masalah)
-- [Menjalankan dari kode sumber](#menjalankan-dari-kode-sumber)
-- [Teknologi](#teknologi)
-- [Panduan pengembang](#panduan-pengembang)
-- [Rencana berikutnya](#rencana-berikutnya)
-- [Dokumentasi](#dokumentasi)
-- [Dukung pengembangan](#dukung-pengembangan)
+**Untuk pengguna:** [Masalah yang diselesaikan](#masalah-yang-diselesaikan) · [Keunggulan](#keunggulan) · [Tampilan](#tampilan) · [Fitur](#fitur) · [Mulai memakai](#mulai-memakai) · [Cara kerja pengiriman kampanye](#cara-kerja-pengiriman-kampanye) · [Pintasan keyboard](#pintasan-keyboard) · [Keamanan dan privasi](#keamanan-dan-privasi) · [Batasan](#batasan) · [Pemecahan masalah](#pemecahan-masalah) · [Dukung pengembangan](#dukung-pengembangan)
+
+**Untuk pengembang:** [Menjalankan dari kode sumber](#menjalankan-dari-kode-sumber) · [Teknologi](#teknologi) · [Panduan pengembang](#panduan-pengembang) · [Rencana berikutnya](#rencana-berikutnya) · [Dokumentasi](#dokumentasi)
 
 ## Masalah yang diselesaikan
 
@@ -50,7 +38,7 @@ Dikembangkan oleh **XTrovert Dev**.
 - **Menjaga reputasi pengirim.** Ada batas harian, jeda acak antar email, pemeriksaan SPF/DKIM/DMARC, dan penghentian otomatis saat terlalu banyak email ditolak.
 - **Aman saat membaca email.** Script dibuang, gambar pelacak dari internet diblokir sampai Anda mengizinkan, dan alamat link ditampilkan lengkap sebelum dibuka.
 - **Angka laporan yang jujur.** Laporan memakai data yang sama dengan log penerima. Hal yang tidak bisa diukur, seperti klik, tidak dikarang.
-- **Berbahasa Indonesia**, dengan mode terang dan gelap serta pintasan keyboard.
+- **Berbahasa Indonesia dan Inggris**, dengan mode terang dan gelap yang bisa diganti dari bilah atas, serta pintasan keyboard.
 
 ### Dibanding kirim massal lewat BCC
 
@@ -65,13 +53,22 @@ Dikembangkan oleh **XTrovert Dev**.
 
 ## Tampilan
 
-| Kontak | Menyusun kampanye |
-|---|---|
-| ![Layar Kontak](docs/gambar/kontak.png) | ![Menulis isi kampanye](docs/gambar/kampanye-isi.png) |
+Setiap layar punya mode terang dan gelap. Gantilah lewat tombol di bilah atas.
 
-| Progres kampanye | Laporan, mode gelap |
+| Kontak | Daftar kampanye |
 |---|---|
-| ![Progres kampanye](docs/gambar/kampanye-progres.png) | ![Laporan dalam mode gelap](docs/gambar/laporan-gelap.png) |
+| ![Kontak](docs/gambar/kontak.png) | ![Daftar kampanye](docs/gambar/kampanye.png) |
+| Daftar, tag, dan status tiap klien, dengan riwayat di samping tabel | Status, kemajuan, dan balasan setiap kampanye |
+
+| Menyusun kampanye | Progres kampanye |
+|---|---|
+| ![Menyusun kampanye](docs/gambar/kampanye-isi.png) | ![Progres kampanye](docs/gambar/kampanye-progres.png) |
+| Empat langkah, dengan pemeriksaan sebelum kirim di kanan | Status setiap penerima saat kampanye berjalan |
+
+| Laporan | Pengaturan |
+|---|---|
+| ![Laporan](docs/gambar/laporan-gelap.png) | ![Pengaturan](docs/gambar/pengaturan-gelap.png) |
+| Jumlah terkirim, balasan, bounce, dan berhenti langganan | Bahasa, notifikasi, dan tombol donasi, di halaman yang sama dengan akun dan backup |
 
 Nama, alamat, dan perusahaan di semua gambar adalah data contoh.
 
@@ -82,7 +79,7 @@ Nama, alamat, dan perusahaan di semua gambar adalah data contoh.
 - Multi akun: Gmail, Outlook, Yahoo, dan server IMAP/SMTP sendiri
 - Kotak Masuk gabungan dengan penanda warna dan nama singkat tiap akun
 - Pilih banyak email sekaligus untuk ditandai, diarsipkan, dipindah, atau dihapus
-- Folder dan label lain di server ikut tampil, bisa dicari, dan bisa menjadi tujuan pemindahan. Folder baru bisa dibuat lewat tombol + di samping "Folder lain"
+- Folder dan label lain di server ikut tampil, bisa dicari, dan bisa menjadi tujuan pemindahan. Folder baru bisa dibuat lewat menu **Folder lain**
 - Arsip untuk merapikan Kotak Masuk tanpa menghapus email
 - Urungkan hapus dan pindah, langsung dari pesan di bawah layar
 - Saran alamat saat menulis, dari Kontak dan dari orang yang pernah berkirim email
@@ -140,18 +137,18 @@ Nama, alamat, dan perusahaan di semua gambar adalah data contoh.
 
 ### Pasang aplikasi
 
-1. Unduh [`XTMail_0.1.0_x64-setup.exe`](release/XTMail_0.1.0_x64-setup.exe) dari folder `release`.
+1. Unduh [`XTMail_0.2.0_x64-setup.exe`](release/XTMail_0.2.0_x64-setup.exe) dari folder `release`.
 2. Jalankan file itu. XTMail terpasang untuk pengguna Windows yang sedang masuk, tanpa hak administrator.
 3. Jika muncul peringatan SmartScreen, klik **Info selengkapnya**, lalu **Tetap jalankan**. Peringatan ini muncul karena installer belum ditandatangani.
 
 Untuk memastikan file tidak berubah, jalankan `Get-FileHash` di PowerShell dan cocokkan hasilnya:
 
 ```powershell
-Get-FileHash .\XTMail_0.1.0_x64-setup.exe
+Get-FileHash .\XTMail_0.2.0_x64-setup.exe
 ```
 
 ```
-9E36AFC95AAD9E07C99CC8FEB1DBC1655F54B0234DAB31A62B404F73C83015F2
+65CE1FAD628D6DC61CA45EF59762879155DD986564FA3A723568FA2391E96A9A
 ```
 
 ### Perbarui atau copot
@@ -171,7 +168,7 @@ Buka aplikasi, lalu pilih penyedia Anda.
 | Yahoo | Sandi aplikasi dari Keamanan Akun Yahoo |
 | Email lain | Alamat, kata sandi, serta server IMAP dan SMTP. Aplikasi mencoba keduanya sebelum menyimpan |
 
-Untuk **menghapus akun**, buka **Pengaturan** (`Ctrl+,`) lalu pilih **Hapus** di bagian Akun email, atau klik tombol `⋯` di sebelah akun. Email, draf, dan data loginnya dihapus dari komputer ini. Email di server, kontak, dan laporan kampanye tetap ada. Akun yang dipakai kampanye yang belum selesai baru bisa dihapus setelah kampanye itu dibatalkan, dihapus, atau diganti pengirimnya.
+Untuk **menghapus akun**, buka **Pengaturan** (`Ctrl+,`) lalu pilih **Hapus** di bagian Akun email, atau klik **Semua akun** di kiri atas layar Email lalu tombol `⋯` di sebelah akun. Email, draf, dan data loginnya dihapus dari komputer ini. Email di server, kontak, dan laporan kampanye tetap ada. Draf kampanye dari akun itu dipindah ke akun lain, atau ikut dihapus jika tidak ada akun lain. Akun yang dipakai kampanye terjadwal, berjalan, atau dijeda baru bisa dihapus setelah kampanye itu dibatalkan atau selesai.
 
 ### 2. Isi kontak
 
@@ -215,6 +212,8 @@ Untuk memulihkan, klik **Pulihkan dari backup…** di layar pertama atau di Peng
 | `{{telepon}}` | Nomor telepon |
 | `{{email}}` | Alamat email |
 | `{{nama\|Bapak/Ibu}}` | Nama kontak, atau "Bapak/Ibu" jika kosong |
+
+Nama Inggrisnya, yaitu `{{name}}`, `{{company}}`, `{{title}}`, dan `{{phone}}`, juga berlaku di kedua bahasa.
 
 ## Cara kerja pengiriman kampanye
 
@@ -396,6 +395,15 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 ```
 
+### Menambah atau mengubah teks
+
+Bahasa Indonesia adalah bahasa sumber, dan teks Indonesianya sekaligus menjadi kunci terjemahannya.
+
+- **Tampilan:** tulis `tr("Simpan")` atau ``tr`${n} detik` ``, lalu tambahkan teks Inggrisnya di `ui/js/en.js`.
+- **Rust:** tulis `t!("Isi subjek email.")`, lalu tambahkan teks Inggrisnya di `crates/core/src/en.rs`.
+
+`npm test` gagal jika ada terjemahan yang kurang atau tidak terpakai lagi.
+
 ## Rencana berikutnya
 
 - [ ] Pengujian dengan Gmail, Outlook, dan Yahoo asli
@@ -409,6 +417,6 @@ cargo fmt --all
 
 ## Dukung pengembangan
 
-Jika XTMail membantu pekerjaan Anda, Anda bisa mendukung pengembangannya lewat Saweria. Donasi bersifat sukarela dan tidak membuka fitur tambahan. Masukan dan laporan bug juga sangat membantu.
+Jika XTMail membantu pekerjaan Anda, Anda bisa mendukung pengembangannya lewat Saweria. Donasi bersifat sukarela dan tidak membuka fitur tambahan. Tombolnya juga ada di bagian bawah **Pengaturan**. Masukan dan laporan bug juga sangat membantu.
 
 [![Dukung di Saweria](https://img.shields.io/badge/Dukung_di_Saweria-faae2b?style=for-the-badge)](https://saweria.co/XTrovert)

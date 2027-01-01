@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 
-use crate::{Error, Result, html};
+use crate::{Error, Result, html, t};
 
 const WIDTH: u32 = 600;
 const PADDING: u32 = 32;
@@ -92,9 +92,12 @@ enum Block {
 
 pub(crate) fn parse(text: &str) -> Result<Design> {
     let design: Design = serde_json::from_str(text)
-        .map_err(|_| Error::invalid("Rancangan email tidak bisa dibaca."))?;
+        .map_err(|_| Error::invalid(t!("Rancangan email tidak bisa dibaca.")))?;
     if design.blocks.len() > MAX_BLOCKS {
-        return Err(Error::invalid(format!("Paling banyak {MAX_BLOCKS} blok dalam satu email.")));
+        return Err(Error::invalid(t!(
+            "Paling banyak {MAX_BLOCKS} blok dalam satu email.",
+            MAX_BLOCKS
+        )));
     }
     Ok(design)
 }
@@ -299,10 +302,10 @@ pub(crate) fn unfinished(design: &Design) -> Vec<String> {
     });
     let mut out = Vec::new();
     if images > 0 {
-        out.push(format!("{images} blok gambar belum berisi gambar."));
+        out.push(t!("{images} blok gambar belum berisi gambar.", images));
     }
     if buttons > 0 {
-        out.push(format!("{buttons} tombol belum punya teks atau link yang benar."));
+        out.push(t!("{buttons} tombol belum punya teks atau link yang benar.", buttons));
     }
     out
 }

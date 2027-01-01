@@ -15,14 +15,14 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 
 use crate::{
-    Error, Result, accounts, attachments, blocks, campaigns, html, oauth,
+    Error, Language, Result, accounts, attachments, blocks, campaigns, html, lang, oauth,
     parse::{self, Address},
     reminders,
     service::{Event, Inner},
     settings,
     smtp::{self, SendError},
     store::{self, Flags, NewMessage, Role, now},
-    view,
+    t, view,
 };
 
 /// Batas umum penyedia, dihitung sebelum base64.
@@ -248,7 +248,7 @@ pub(crate) async fn compose(
                     None => accounts::list(&tx)?
                         .into_iter()
                         .next()
-                        .ok_or_else(|| Error::invalid("Tambahkan akun lebih dulu."))?,
+                        .ok_or_else(|| Error::invalid(t!("Tambahkan akun lebih dulu.")))?,
                 };
                 create(
                     &tx,
@@ -389,18 +389,15 @@ fn from_message(conn: &Connection, kind: Compose, id: i64) -> Result<i64> {
         Prefill {
             subject: prefixed("Fwd: ", &["fwd:", "fw:", "trs:"], &head.subject),
             body: format!(
-                "{sign}\n\n---------- Email diteruskan ----------\nDari: {from}\nTanggal: {when}\n\
-                 Subjek: {}\nKepada: {}\n\n{text}",
-                head.subject,
-                join(&head.to),
+                "{sign}\n\n{}\n\n{text}",
+                forwarded(&from, &when, &head.subject, &join(&head.to)).join("\n")
             ),
             format: Format::Rich,
             html: format!(
-                "{sign_html}<br><br><div>---------- Email diteruskan ----------<br>Dari: {}<br>\
-                 Tanggal: {when}<br>Subjek: {}<br>Kepada: {}</div><br><div>{quoted}</div>",
-                html::escape(&from),
-                html::escape(&head.subject),
-                html::escape(&join(&head.to)),
+                "{sign_html}<br><br><div>{}</div><br><div>{quoted}</div>",
+                forwarded(&from, &when, &head.subject, &join(&head.to))
+                    .map(|line| html::escape(&line))
+                    .join("<br>"),
             ),
             ..Prefill::default()
         }
@@ -431,13 +428,13 @@ fn from_message(conn: &Connection, kind: Compose, id: i64) -> Result<i64> {
             to: join(&to),
             cc: join(&cc),
             subject: prefixed("Re: ", &["re:", "bls:"], &head.subject),
-            body: format!("{sign}\n\nPada {when}, {from} menulis:\n{quote}"),
+            body: format!("{sign}\n\n{}\n{quote}", wrote(&when, &from)),
             format: Format::Rich,
             html: format!(
-                "{sign_html}<br><br><div>Pada {when}, {} menulis:</div>\
+                "{sign_html}<br><br><div>{}</div>\
                  <blockquote style=\"margin:0 0 0 8px;padding-left:12px;\
                  border-left:2px solid #999999\">{quoted}</blockquote>",
-                html::escape(&from),
+                html::escape(&wrote(&when, &from)),
             ),
             refs,
             ..Prefill::default()
@@ -454,24 +451,40 @@ fn prefixed(prefix: &str, known: &[&str], subject: &str) -> String {
     }
 }
 
+fn wrote(when: &str, from: &str) -> String {
+    t!("Pada {when}, {from} menulis:", when, from)
+}
+
+/// Kepala kutipan pada email yang diteruskan.
+fn forwarded(from: &str, when: &str, subject: &str, to: &str) -> [String; 5] {
+    [
+        format!("---------- {} ----------", t!("Email diteruskan")),
+        format!("{}: {from}", t!("Dari")),
+        format!("{}: {when}", t!("Tanggal")),
+        format!("{}: {subject}", t!("Subjek")),
+        format!("{}: {to}", t!("Kepada")),
+    ]
+}
+
 fn long_date(timestamp: i64) -> String {
-    const MONTHS: [&str; 12] = [
-        "Januari",
-        "Februari",
-        "Maret",
-        "April",
-        "Mei",
-        "Juni",
-        "Juli",
-        "Agustus",
-        "September",
-        "Oktober",
-        "November",
-        "Desember",
+    let months = [
+        t!("Januari"),
+        t!("Februari"),
+        t!("Maret"),
+        t!("April"),
+        t!("Mei"),
+        t!("Juni"),
+        t!("Juli"),
+        t!("Agustus"),
+        t!("September"),
+        t!("Oktober"),
+        t!("November"),
+        t!("Desember"),
     ];
     let Some(d) = Local.timestamp_opt(timestamp, 0).single() else { return String::new() };
-    let month = MONTHS[d.month0() as usize];
-    format!("{} {month} {} {:02}.{:02}", d.day(), d.year(), d.hour(), d.minute())
+    let month = months[d.month0() as usize];
+    let separator = if lang::current() == Language::English { ':' } else { '.' };
+    format!("{} {month} {} {:02}{separator}{:02}", d.day(), d.year(), d.hour(), d.minute())
 }
 
 fn display(address: &Address) -> String {
@@ -511,7 +524,7 @@ fn parse_list(text: &str) -> Result<Vec<Mailbox>> {
         .map(|e| e.trim())
         .filter(|e| !e.is_empty())
         .map(|entry| {
-            let bad = || Error::invalid(format!("Alamat \"{entry}\" tidak valid."));
+            let bad = || Error::invalid(t!("Alamat \"{entry}\" tidak valid.", entry));
             let (name, address) = match entry.strip_suffix('>').and_then(|e| e.rsplit_once('<')) {
                 Some((name, address)) => (name.trim(), address.trim()),
                 None => ("", entry),
@@ -572,9 +585,9 @@ fn room_for(conn: &Connection, id: i64, size: u64) -> Result<()> {
         |r| r.get(0),
     )?;
     if size + used as u64 > MAX_ATTACHMENTS {
-        return Err(Error::invalid(
-            "Total lampiran dan gambar melebihi 18 MB, batas aman sebagian besar penyedia.",
-        ));
+        return Err(Error::invalid(t!(
+            "Total lampiran dan gambar melebihi 18 MB, batas aman sebagian besar penyedia."
+        )));
     }
     Ok(())
 }
@@ -599,7 +612,7 @@ pub(crate) fn attach_image(
         [b'G', b'I', b'F', b'8', ..] => ("image/gif", "gif"),
         [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => ("image/webp", "webp"),
         _ => {
-            return Err(Error::invalid("Pakai gambar PNG, JPG, GIF, atau WebP."));
+            return Err(Error::invalid(t!("Pakai gambar PNG, JPG, GIF, atau WebP.")));
         }
     };
     let name = if name.is_empty() { format!("gambar.{extension}") } else { name.to_owned() };
@@ -665,13 +678,13 @@ fn editable(conn: &Connection, id: i64) -> Result<()> {
         |r| r.get(0),
     )?;
     if sent {
-        return Err(Error::invalid(
-            "Kampanye ini sudah dijadwalkan atau dikirim, jadi isinya tidak bisa diubah.",
-        ));
+        return Err(Error::invalid(t!(
+            "Kampanye ini sudah dijadwalkan atau dikirim, jadi isinya tidak bisa diubah."
+        )));
     }
     match status(conn, id)?.as_str() {
         "draft" | "failed" | "uncertain" => Ok(()),
-        _ => Err(Error::invalid("Email ini sudah mulai dikirim, jadi tidak bisa diubah.")),
+        _ => Err(Error::invalid(t!("Email ini sudah mulai dikirim, jadi tidak bisa diubah."))),
     }
 }
 
@@ -764,19 +777,21 @@ impl Unsubscribe {
         format!(
             "<div style=\"margin-top:32px;padding-top:12px;border-top:1px solid #d2cfc6;\
              font-family:Arial,sans-serif;font-size:12px;line-height:1.5;color:#5f615b\">\
-             Email ini dikirim oleh {}.<br>\
-             <a href=\"{}\" style=\"color:#5f615b\">Berhenti berlangganan</a></div>",
-            html::escape(&self.from()),
+             {}<br><a href=\"{}\" style=\"color:#5f615b\">{}</a></div>",
+            html::escape(&t!("Email ini dikirim oleh {sender}.", sender = self.from())),
             html::escape(&self.link()),
+            t!("Berhenti berlangganan"),
         )
     }
 
     fn text(&self) -> String {
         format!(
-            "\n\n--\nEmail ini dikirim oleh {}.\nUntuk berhenti berlangganan, kirim email ke \
-             {} dengan subjek:\n{}\n",
-            self.from(),
-            self.email,
+            "\n\n--\n{}\n{}\n{}\n",
+            t!("Email ini dikirim oleh {sender}.", sender = self.from()),
+            t!(
+                "Untuk berhenti berlangganan, kirim email ke {email} dengan subjek:",
+                email = self.email
+            ),
             self.subject
         )
     }
@@ -866,7 +881,7 @@ pub(crate) fn assemble(
 ) -> Result<Message> {
     let page = page(draft, unsubscribe, |i| format!("cid:{}", i.cid));
     let sender =
-        account.email.parse().map_err(|_| Error::invalid("Alamat pengirim tidak valid."))?;
+        account.email.parse().map_err(|_| Error::invalid(t!("Alamat pengirim tidak valid.")))?;
     let mut builder = Message::builder()
         .from(Mailbox::new(Some(account.name.clone()), sender))
         .date_now()
@@ -889,13 +904,13 @@ pub(crate) fn assemble(
         builder = builder.bcc(mailbox);
     }
     if recipients == 0 {
-        return Err(Error::invalid("Isi minimal satu penerima."));
+        return Err(Error::invalid(t!("Isi minimal satu penerima.")));
     }
     if let Some(last) = refs.split(' ').rfind(|r| !r.is_empty()) {
         let all: Vec<String> = refs.split(' ').map(|r| format!("<{r}>")).collect();
         builder = builder.in_reply_to(format!("<{last}>")).references(all.join(" "));
     }
-    let broken = |_| Error::invalid("Email ini tidak bisa disusun.");
+    let broken = |_| Error::invalid(t!("Email ini tidak bisa disusun."));
     // Gambar yang sudah dihapus dari isi tidak ikut terkirim.
     let (mut files, mut images) = (Vec::new(), Vec::new());
     let mut stmt = conn.prepare_cached(
@@ -965,10 +980,10 @@ pub(crate) fn queue(conn: &Connection, id: i64, at: Option<i64>) -> Result<i64> 
     build(conn, id)?;
     let soonest = now() + i64::from(settings::get(conn)?.undo_seconds);
     if at.is_some_and(|at| at <= now()) {
-        return Err(Error::invalid("Waktu yang dipilih sudah lewat."));
+        return Err(Error::invalid(t!("Waktu yang dipilih sudah lewat.")));
     }
     if at.is_some_and(|at| at > now() + 366 * 86_400) {
-        return Err(Error::invalid("Jadwal kirim paling lama satu tahun dari sekarang."));
+        return Err(Error::invalid(t!("Jadwal kirim paling lama satu tahun dari sekarang.")));
     }
     let send_at = at.unwrap_or(soonest).max(soonest);
     conn.execute(
@@ -984,7 +999,7 @@ pub(crate) fn undo(conn: &Connection, id: i64) -> Result<()> {
         [id],
     )?;
     match changed {
-        0 => Err(Error::invalid("Email sudah terlanjur dikirim.")),
+        0 => Err(Error::invalid(t!("Email sudah terlanjur dikirim."))),
         _ => Ok(()),
     }
 }
@@ -1076,9 +1091,10 @@ async fn send(inner: &Inner, id: i64) -> Result<()> {
                     .and_then(|()| campaigns::log_sends(db.conn(), account, envelope.to().len()));
                 if let Err(e) = recorded {
                     // Emailnya sudah diterima server, jadi tidak boleh ditawarkan sebagai gagal.
-                    let text = format!(
+                    let text = t!(
                         "Email sudah terkirim, tetapi tidak bisa dicatat di komputer ini. {e} \
-                         Jangan dikirim ulang."
+                         Jangan dikirim ulang.",
+                        e
                     );
                     return fail(db.conn(), id, "uncertain", &text);
                 }
@@ -1089,8 +1105,9 @@ async fn send(inner: &Inner, id: i64) -> Result<()> {
         }
         Err(SendError::Refused(e)) => Err(e.into()),
         Err(SendError::Unknown(e)) => {
-            let text = format!(
-                "{e} Email mungkin sudah terkirim. Periksa folder Terkirim sebelum mengirim ulang."
+            let text = t!(
+                "{e} Email mungkin sudah terkirim. Periksa folder Terkirim sebelum mengirim ulang.",
+                e
             );
             fail(inner.db().conn(), id, "uncertain", &text)
         }

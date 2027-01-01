@@ -1,4 +1,5 @@
 // Pembantu tampilan. Data email selalu masuk sebagai teks, tidak pernah sebagai HTML.
+import { LOCALE, tr } from "./i18n.js";
 import { icon } from "./icons.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -32,20 +33,26 @@ export function avatar(name, props = {}) {
   return h("span", { "aria-hidden": "true", ...props, class: `avatar a${tone} ${props.class ?? ""}`.trim() }, initials);
 }
 
-/** Tombol jendela Windows, karena bingkai bawaannya diganti bilah judul aplikasi. */
+/** Di Linux halaman dibuka lewat skema `tauri:`, di Windows lewat http. */
+export const WINDOWS = location.protocol !== "tauri:";
+document.documentElement.classList.toggle("linux", !WINDOWS);
+/** Alamat isi email. Nilainya juga ada di `html::ORIGIN`. */
+export const MAILVIEW = WINDOWS ? "http://mailview.localhost" : "mailview://localhost";
+
+/** Tombol jendela, karena bingkai bawaannya diganti bilah judul aplikasi. */
 export function windowControls() {
   const win = window.__TAURI__.window.getCurrentWindow();
   const control = (name, label, run) => iconButton(name, label, () => attempt(run), { tabindex: -1, class: `caption ${name}` });
   return h("div", { class: "window-controls" },
-    control("minimize", "Kecilkan", () => win.minimize()),
-    control("maximize", "Perbesar atau pulihkan", () => win.toggleMaximize()),
-    control("close", "Tutup", () => win.close()));
+    control("minimize", tr("Kecilkan"), () => win.minimize()),
+    control("maximize", tr("Perbesar atau pulihkan"), () => win.toggleMaximize()),
+    control("close", tr("Tutup"), () => win.close()));
 }
 
-const time = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" });
-const day = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" });
-const year = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" });
-const full = new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeStyle: "short" });
+const time = new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit" });
+const day = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short" });
+const year = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" });
+const full = new Intl.DateTimeFormat(LOCALE, { dateStyle: "full", timeStyle: "short" });
 
 export function shortDate(seconds) {
   const date = new Date(seconds * 1000);
@@ -58,10 +65,10 @@ export const longDate = (seconds) => full.format(new Date(seconds * 1000));
 export function size(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   const [value, unit] = bytes < 1048576 ? [bytes / 1024, "KB"] : [bytes / 1048576, "MB"];
-  return `${value.toLocaleString("id-ID", { maximumFractionDigits: 1 })} ${unit}`;
+  return `${value.toLocaleString(LOCALE, { maximumFractionDigits: 1 })} ${unit}`;
 }
 
-export const nameOf = (address) => address.name || address.addr || "(tanpa pengirim)";
+export const nameOf = (address) => address.name || address.addr || tr("(tanpa pengirim)");
 
 let toastTimer;
 /** Pesan singkat di bawah layar. `action` adalah { label, run } dan boleh kosong. */
@@ -105,7 +112,7 @@ export function dialog(title, build, props = {}) {
 }
 
 /** Mengembalikan true jika pengguna setuju. Fokus awal selalu di pilihan aman. */
-export const confirm = (title, body, yes, { danger = false, no = "Batal" } = {}) =>
+export const confirm = (title, body, yes, { danger = false, no = tr("Batal") } = {}) =>
   dialog(title, (close) => [
     ...[body].flat().map((b) => (typeof b === "string" ? h("p", {}, b) : b)),
     h("div", { class: "actions" },

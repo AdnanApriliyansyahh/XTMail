@@ -3,7 +3,7 @@
 use rusqlite::{Connection, ErrorCode, params};
 use serde::Serialize;
 
-use crate::{Error, Result, contacts, html, store::now};
+use crate::{Error, Result, contacts, html, store::now, t};
 
 const MAX_SIZE: usize = 200_000;
 const PREVIEW: usize = 140;
@@ -33,15 +33,15 @@ pub(crate) fn list(conn: &Connection) -> Result<Vec<CannedReply>> {
 pub(crate) fn save(conn: &Connection, id: Option<i64>, name: &str, source: &str) -> Result<i64> {
     let name = contacts::clean_tag(name);
     if name.is_empty() {
-        return Err(Error::invalid("Isi nama balasan."));
+        return Err(Error::invalid(t!("Isi nama balasan.")));
     }
     // Gambar sisipan milik draf tempatnya ditulis, jadi tidak bisa ikut disimpan.
     let html = html::outgoing(source, false, |_| None).trim().to_owned();
     if html::to_text(&html).trim().is_empty() {
-        return Err(Error::invalid("Isi balasan masih kosong."));
+        return Err(Error::invalid(t!("Isi balasan masih kosong.")));
     }
     if html.len() > MAX_SIZE {
-        return Err(Error::invalid("Isi balasan terlalu panjang."));
+        return Err(Error::invalid(t!("Isi balasan terlalu panjang.")));
     }
     let saved = match id {
         Some(id) => conn.execute(
@@ -57,7 +57,7 @@ pub(crate) fn save(conn: &Connection, id: Option<i64>, name: &str, source: &str)
         Ok(0) => Err(Error::NotFound),
         Ok(_) => Ok(id.unwrap_or_else(|| conn.last_insert_rowid())),
         Err(e) if e.sqlite_error_code() == Some(ErrorCode::ConstraintViolation) => {
-            Err(Error::invalid("Sudah ada balasan dengan nama itu."))
+            Err(Error::invalid(t!("Sudah ada balasan dengan nama itu.")))
         }
         Err(e) => Err(e.into()),
     }

@@ -1,36 +1,57 @@
+use crate::{key::PLACE, t};
+
+fn key_store(error: &keyring_core::Error) -> String {
+    t!("{place} tidak bisa diakses: {error}", place = PLACE, error)
+}
+
+fn too_new(found: &usize, supported: &usize) -> String {
+    t!(
+        "Database dibuat oleh versi aplikasi yang lebih baru (skema {found}, \
+         aplikasi ini mendukung sampai {supported}). Perbarui aplikasi.",
+        found,
+        supported
+    )
+}
+
+fn io(error: &std::io::Error) -> String {
+    t!("File database tidak bisa diakses: {error}", error)
+}
+
+fn sqlite(error: &rusqlite::Error) -> String {
+    t!("Kesalahan database: {error}", error)
+}
+
 /// Pesan di sini tampil ke pengguna. Jangan pernah menyertakan kunci atau SQL.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error(
-        "Kunci database tidak ditemukan di Windows Credential Manager. \
-         Data yang ada tidak diubah, tetapi tidak bisa dibuka tanpa kunci tersebut."
-    )]
+    #[error("{}", t!(
+        "Kunci database tidak ditemukan di {place}. \
+         Data yang ada tidak diubah, tetapi tidak bisa dibuka tanpa kunci tersebut.",
+        place = PLACE
+    ))]
     KeyMissing,
-    #[error("Kunci database di Windows Credential Manager rusak.")]
+    #[error("{}", t!("Kunci database di {place} rusak.", place = PLACE))]
     KeyInvalid,
-    #[error("Windows Credential Manager tidak bisa diakses: {0}")]
+    #[error("{}", key_store(.0))]
     KeyStore(#[source] keyring_core::Error),
-    #[error("Kunci acak tidak bisa dibuat oleh Windows.")]
+    #[error("{}", t!("Kunci acak tidak bisa dibuat oleh sistem."))]
     Random,
-    #[error("Database tidak bisa dibuka. Kuncinya tidak cocok atau filenya rusak.")]
+    #[error("{}", t!("Database tidak bisa dibuka. Kuncinya tidak cocok atau filenya rusak."))]
     WrongKeyOrCorrupt,
-    #[error("Enkripsi database tidak tersedia pada aplikasi ini.")]
+    #[error("{}", t!("Enkripsi database tidak tersedia pada aplikasi ini."))]
     EncryptionUnavailable,
-    #[error(
-        "Database dibuat oleh versi aplikasi yang lebih baru (skema {found}, \
-         aplikasi ini mendukung sampai {supported}). Perbarui aplikasi."
-    )]
+    #[error("{}", too_new(.found, .supported))]
     SchemaTooNew { found: usize, supported: usize },
     #[error(transparent)]
     Net(#[from] crate::net::NetError),
     /// Masukan pengguna yang perlu diperbaiki. Isinya sudah berupa kalimat lengkap.
     #[error("{0}")]
     Invalid(String),
-    #[error("Data yang diminta sudah tidak ada.")]
+    #[error("{}", t!("Data yang diminta sudah tidak ada."))]
     NotFound,
-    #[error("File database tidak bisa diakses: {0}")]
+    #[error("{}", io(.0))]
     Io(#[from] std::io::Error),
-    #[error("Kesalahan database: {0}")]
+    #[error("{}", sqlite(.0))]
     Sqlite(#[from] rusqlite::Error),
 }
 
