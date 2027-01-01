@@ -10,6 +10,8 @@ Developed by **XTrovert Dev**.
 
 **[Download the XTMail 0.1.0 installer for Windows](release/XTMail_0.1.0_x64-setup.exe)** (7.4 MB), then follow [Getting started](#getting-started).
 
+**[☕ Support XTMail on Ko-fi](https://ko-fi.com/adnanapriliyansyah)**
+
 > **Status:** version 0.1.0, still in development. The features below work and have been tested with a mock mail server. Google and Outlook login and campaign sending have not been tested with the real providers yet.
 
 > **Language:** the app's interface is in Indonesian only. This guide gives the Indonesian button and menu names as they appear on screen, with a translation where needed.
@@ -33,6 +35,7 @@ Developed by **XTrovert Dev**.
 - [Developer guide](#developer-guide)
 - [What's next](#whats-next)
 - [Documentation](#documentation)
+- [Support development](#support-development)
 
 ## Problems it solves
 
@@ -407,3 +410,9 @@ These documents are in Indonesian.
 - [PRD.md](PRD.md): product requirements and decisions made so far
 - [docs/desain.md](docs/desain.md): interface design guide
 - [docs/pendaftaran-login.md](docs/pendaftaran-login.md): how to register Google and Outlook login
+
+## Support development
+
+If XTMail helps your work, you can support its development on Ko-fi. Donations are voluntary and do not unlock extra features. Feedback and bug reports help a lot too.
+
+**[☕ Support XTMail on Ko-fi](https://ko-fi.com/adnanapriliyansyah)**

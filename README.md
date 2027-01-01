@@ -10,6 +10,8 @@ Dikembangkan oleh **XTrovert Dev**.
 
 **[Unduh installer XTMail 0.1.0 untuk Windows](release/XTMail_0.1.0_x64-setup.exe)** (7,4 MB), lalu ikuti [Mulai memakai](#mulai-memakai).
 
+**[☕ Dukung XTMail di Ko-fi](https://ko-fi.com/adnanapriliyansyah)**
+
 > **Status:** versi 0.1.0, masih dalam pengembangan. Fitur di bawah sudah berfungsi dan diuji dengan server email tiruan. Login Google dan Outlook serta pengiriman kampanye belum diuji dengan penyedia aslinya.
 
 ![Kotak Masuk XTMail](docs/gambar/email.png)
@@ -31,6 +33,7 @@ Dikembangkan oleh **XTrovert Dev**.
 - [Panduan pengembang](#panduan-pengembang)
 - [Rencana berikutnya](#rencana-berikutnya)
 - [Dokumentasi](#dokumentasi)
+- [Dukung pengembangan](#dukung-pengembangan)
 
 ## Masalah yang diselesaikan
 
@@ -403,3 +406,9 @@ cargo fmt --all
 - [PRD.md](PRD.md): kebutuhan produk dan keputusan yang sudah diambil
 - [docs/desain.md](docs/desain.md): panduan desain antarmuka
 - [docs/pendaftaran-login.md](docs/pendaftaran-login.md): cara mendaftarkan login Google dan Outlook
+
+## Dukung pengembangan
+
+Jika XTMail membantu pekerjaan Anda, Anda bisa mendukung pengembangannya lewat Ko-fi. Donasi bersifat sukarela dan tidak membuka fitur tambahan. Masukan dan laporan bug juga sangat membantu.
+
+**[☕ Dukung XTMail di Ko-fi](https://ko-fi.com/adnanapriliyansyah)**
