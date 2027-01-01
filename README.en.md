@@ -10,7 +10,7 @@ Developed by **XTrovert Dev**.
 
 **[Download the XTMail 0.1.0 installer for Windows](release/XTMail_0.1.0_x64-setup.exe)** (7.4 MB), then follow [Getting started](#getting-started).
 
-**[☕ Support XTMail on Ko-fi](https://ko-fi.com/adnanapriliyansyah)**
+[![Support me on Ko-fi](https://img.shields.io/badge/Support_me_on_Ko--fi-72a4f2?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/N4N41SI62J)
 
 > **Status:** version 0.1.0, still in development. The features below work and have been tested with a mock mail server. Google and Outlook login and campaign sending have not been tested with the real providers yet.
 
@@ -415,4 +415,4 @@ These documents are in Indonesian.
 
 If XTMail helps your work, you can support its development on Ko-fi. Donations are voluntary and do not unlock extra features. Feedback and bug reports help a lot too.
 
-**[☕ Support XTMail on Ko-fi](https://ko-fi.com/adnanapriliyansyah)**
+[![Support me on Ko-fi](https://img.shields.io/badge/Support_me_on_Ko--fi-72a4f2?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/N4N41SI62J)
