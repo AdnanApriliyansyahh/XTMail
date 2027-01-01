@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-convert-body"
+description = "Enables the convert_body command without any pre-configured scope."
+commands.allow = ["convert_body"]
+
+[[permission]]
+identifier = "deny-convert-body"
+description = "Denies the convert_body command without any pre-configured scope."
+commands.deny = ["convert_body"]

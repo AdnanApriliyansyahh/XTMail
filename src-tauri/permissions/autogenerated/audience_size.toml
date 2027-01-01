@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-audience-size"
+description = "Enables the audience_size command without any pre-configured scope."
+commands.allow = ["audience_size"]
+
+[[permission]]
+identifier = "deny-audience-size"
+description = "Denies the audience_size command without any pre-configured scope."
+commands.deny = ["audience_size"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reactivate-contact"
+description = "Enables the reactivate_contact command without any pre-configured scope."
+commands.allow = ["reactivate_contact"]
+
+[[permission]]
+identifier = "deny-reactivate-contact"
+description = "Denies the reactivate_contact command without any pre-configured scope."
+commands.deny = ["reactivate_contact"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-campaign-sample"
+description = "Enables the campaign_sample command without any pre-configured scope."
+commands.allow = ["campaign_sample"]
+
+[[permission]]
+identifier = "deny-campaign-sample"
+description = "Denies the campaign_sample command without any pre-configured scope."
+commands.deny = ["campaign_sample"]

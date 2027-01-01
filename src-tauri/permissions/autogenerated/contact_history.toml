@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-contact-history"
+description = "Enables the contact_history command without any pre-configured scope."
+commands.allow = ["contact_history"]
+
+[[permission]]
+identifier = "deny-contact-history"
+description = "Denies the contact_history command without any pre-configured scope."
+commands.deny = ["contact_history"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-check-addresses"
+description = "Enables the check_addresses command without any pre-configured scope."
+commands.allow = ["check_addresses"]
+
+[[permission]]
+identifier = "deny-check-addresses"
+description = "Denies the check_addresses command without any pre-configured scope."
+commands.deny = ["check_addresses"]

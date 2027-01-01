@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-resolve-recipient"
+description = "Enables the resolve_recipient command without any pre-configured scope."
+commands.allow = ["resolve_recipient"]
+
+[[permission]]
+identifier = "deny-resolve-recipient"
+description = "Denies the resolve_recipient command without any pre-configured scope."
+commands.deny = ["resolve_recipient"]

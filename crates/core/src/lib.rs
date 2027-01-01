@@ -1,0 +1,46 @@
+//! Inti aplikasi. Tidak bergantung pada Tauri, sehingga bisa diuji sendiri.
+
+pub mod accounts;
+mod address;
+mod attachments;
+pub mod backup;
+mod blocks;
+pub mod campaigns;
+mod checks;
+pub mod contacts;
+pub mod db;
+mod duplicates;
+mod engine;
+pub mod error;
+pub mod html;
+mod imap;
+pub mod import;
+mod incoming;
+pub mod key;
+pub mod net;
+pub mod oauth;
+pub mod outbox;
+mod parse;
+mod pin;
+mod reminders;
+mod replies;
+mod segments;
+mod service;
+pub mod settings;
+mod smtp;
+mod spam;
+mod store;
+mod sync;
+pub mod view;
+
+pub use address::{AddressIssue, AddressReport};
+pub use checks::DomainCheck;
+pub use db::Database;
+pub use duplicates::Duplicate;
+pub use error::{Error, Result};
+pub use pin::{PinStatus, Unlocked};
+pub use replies::CannedReply;
+pub use segments::{Contacted, Segment};
+pub use service::{Arrival, Event, Mail, SaveOutcome};
+pub use spam::{Level, Spam};
+pub use store::{Moved, Role, Target};

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-contact-by-email"
+description = "Enables the contact_by_email command without any pre-configured scope."
+commands.allow = ["contact_by_email"]
+
+[[permission]]
+identifier = "deny-contact-by-email"
+description = "Denies the contact_by_email command without any pre-configured scope."
+commands.deny = ["contact_by_email"]

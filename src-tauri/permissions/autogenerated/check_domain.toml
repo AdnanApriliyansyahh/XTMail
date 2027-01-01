@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-check-domain"
+description = "Enables the check_domain command without any pre-configured scope."
+commands.allow = ["check_domain"]
+
+[[permission]]
+identifier = "deny-check-domain"
+description = "Denies the check_domain command without any pre-configured scope."
+commands.deny = ["check_domain"]

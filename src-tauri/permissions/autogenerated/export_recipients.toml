@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-export-recipients"
+description = "Enables the export_recipients command without any pre-configured scope."
+commands.allow = ["export_recipients"]
+
+[[permission]]
+identifier = "deny-export-recipients"
+description = "Denies the export_recipients command without any pre-configured scope."
+commands.deny = ["export_recipients"]

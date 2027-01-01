@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-turn-off-backup"
+description = "Enables the turn_off_backup command without any pre-configured scope."
+commands.allow = ["turn_off_backup"]
+
+[[permission]]
+identifier = "deny-turn-off-backup"
+description = "Denies the turn_off_backup command without any pre-configured scope."
+commands.deny = ["turn_off_backup"]

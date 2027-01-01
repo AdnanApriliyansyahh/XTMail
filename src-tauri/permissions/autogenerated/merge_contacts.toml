@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-merge-contacts"
+description = "Enables the merge_contacts command without any pre-configured scope."
+commands.allow = ["merge_contacts"]
+
+[[permission]]
+identifier = "deny-merge-contacts"
+description = "Denies the merge_contacts command without any pre-configured scope."
+commands.deny = ["merge_contacts"]

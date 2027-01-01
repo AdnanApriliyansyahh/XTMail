@@ -1,0 +1,7 @@
+/* Kertas editor. Selalu terang, karena penerima umumnya membaca di latar putih. */
+:root { color-scheme: light; background: #ffffff; color: #1b1e1c; }
+html, body { min-height: 100%; }
+body { box-sizing: border-box; margin: 0; padding: 14px 16px; font: 13px/1.5 Arial, sans-serif; overflow-wrap: anywhere; outline: none; }
+img { max-width: 100%; height: auto; }
+img[data-remote] { display: inline-block; min-width: 140px; min-height: 60px; outline: 1px dashed #7d8580; background: #f4f5f4; }
+blockquote { margin: 0 0 0 8px; padding-left: 12px; border-left: 2px solid #999999; }

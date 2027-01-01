@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-login-providers"
+description = "Enables the login_providers command without any pre-configured scope."
+commands.allow = ["login_providers"]
+
+[[permission]]
+identifier = "deny-login-providers"
+description = "Denies the login_providers command without any pre-configured scope."
+commands.deny = ["login_providers"]

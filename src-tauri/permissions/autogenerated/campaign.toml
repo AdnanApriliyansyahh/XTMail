@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-campaign"
+description = "Enables the campaign command without any pre-configured scope."
+commands.allow = ["campaign"]
+
+[[permission]]
+identifier = "deny-campaign"
+description = "Denies the campaign command without any pre-configured scope."
+commands.deny = ["campaign"]

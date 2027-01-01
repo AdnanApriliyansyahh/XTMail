@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-review-campaign"
+description = "Enables the review_campaign command without any pre-configured scope."
+commands.allow = ["review_campaign"]
+
+[[permission]]
+identifier = "deny-review-campaign"
+description = "Denies the review_campaign command without any pre-configured scope."
+commands.deny = ["review_campaign"]

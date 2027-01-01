@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cancel-campaign"
+description = "Enables the cancel_campaign command without any pre-configured scope."
+commands.allow = ["cancel_campaign"]
+
+[[permission]]
+identifier = "deny-cancel-campaign"
+description = "Denies the cancel_campaign command without any pre-configured scope."
+commands.deny = ["cancel_campaign"]
