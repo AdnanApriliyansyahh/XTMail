@@ -8,7 +8,7 @@ XTMail dibuat untuk staf marketing dan sales, misalnya di hotel, yang setiap har
 
 Dikembangkan oleh **XTrovert Dev**.
 
-**[Unduh installer XTMail 0.1.0 untuk Windows](release/XTMail_0.1.0_x64-setup.exe)** (7,4 MB), lalu ikuti [Mulai memakai](#mulai-memakai).
+**[Unduh installer XTMail 0.1.0 untuk Windows](https://github.com/AdnanApriliyansyahh/XTMail/releases/download/v0.1.0/XTMail_0.1.0_x64-setup.exe)** (7,4 MB), lalu ikuti [Mulai memakai](#mulai-memakai).
 
 [![Dukung di Saweria](https://img.shields.io/badge/Dukung_di_Saweria-faae2b?style=for-the-badge)](https://saweria.co/XTrovert)
 
